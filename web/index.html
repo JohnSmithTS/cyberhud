@@ -85,7 +85,7 @@ header { display: flex; justify-content: space-between; align-items: flex-end; }
 #link.lost { color: var(--magenta); }
 /* blinking is toggled from JS twice a second: an infinite CSS animation would make
    Chromium produce a new frame on every vsync, even while nothing visibly changes */
-body.blink-off .blink { visibility: hidden; }
+body.blink-off .blink, .blinker.dark { visibility: hidden; }
 
 .clockbox { text-align: right; }
 #clock {
@@ -317,7 +317,7 @@ footer { display: flex; justify-content: space-between; font-size: 28px; letter-
   <header>
     <div>
       <h1 id="host" data-text="NIGHT-CITY">NIGHT-CITY</h1>
-      <div class="node">NODE://<b id="node">user@night-city</b><span class="sq">■</span>NETRUNNER LINK <span id="link" class="blink">ACTIVE</span></div>
+      <div class="node">NODE://<b id="node">user@night-city</b><span class="sq">■</span>NETRUNNER LINK <span id="link" class="blinker">ACTIVE</span></div>
     </div>
     <div id="media" class="off">
       <div class="mhead"><span class="mtag">AUDIO<i>// 音響</i></span><span id="m-state"></span><span id="m-player"></span></div>
@@ -402,7 +402,7 @@ footer { display: flex; justify-content: space-between; font-size: 28px; letter-
   </div>
 
   <footer>
-    <div class="prompt">&gt; wake up, <span id="f-user">user</span>. the city never sleeps<span class="cursor blink">_</span></div>
+    <div class="prompt">&gt; wake up, <span id="f-user">user</span>. the city never sleeps<span class="cursor blinker" id="cursor">_</span></div>
     <div class="status">UPTIME <b id="uptime">--</b> // SYS.INTEGRITY <b id="integrity">--.-%</b> // ICE <b id="ice">ONLINE</b></div>
   </footer>
 
@@ -527,9 +527,14 @@ class Graph {
     this.k = (r.height / Math.max(1, this.box.offsetHeight)) * dpr;  // stage px -> canvas px
   }
   clear() { for (const s of this.series) s.data = []; }
+  /* push() records a sample; show() scrolls it into view. They are split so each
+     graph can step at its own moment instead of all of them on the same frame. */
   push(values) {
     this.series.forEach((s, i) => { s.data.push(values[i] || 0); if (s.data.length > this.n + 2) s.data.shift(); });
     this.count++;
+    if (CONFIG.smooth) this.show();   // smooth graphs scroll continuously anyway
+  }
+  show() {
     this.t0 = performance.now();
     if (!this.max) {
       let m = this.floor;
@@ -642,16 +647,37 @@ const rain = {
    ============================================================ */
 let graphs = [];
 let animTimer = null, locked = false;
+
+/* Deferred jobs, keyed so a newer job replaces one still waiting. While the rain runs they
+   are flushed inside its frames, so staggered updates add no frames of their own. */
+const jobs = new Map();
+let jobTimer = null;
+function later(key, ms, fn) {
+  jobs.set(key, { due: performance.now() + ms, fn });
+  if (!animTimer) armJobs();
+}
+function runJobs(now) {
+  for (const [k, j] of jobs) if (j.due <= now) { jobs.delete(k); j.fn(); }
+}
+function armJobs() {
+  clearTimeout(jobTimer); jobTimer = null;
+  if (!jobs.size) return;
+  let due = Infinity;
+  for (const j of jobs.values()) due = Math.min(due, j.due);
+  jobTimer = setTimeout(() => { runJobs(performance.now()); if (!animTimer) armJobs(); }, Math.max(0, due - performance.now()));
+}
+
 function animTick() {
   const now = performance.now();
+  runJobs(now);
   if (CONFIG.rain) rain.frame();
   if (CONFIG.smooth) for (const g of graphs) g.draw(now);
   animTimer = setTimeout(animTick, 1000 / CONFIG.fps);
 }
 function setAnimating(on) {
   if (!CONFIG.rain && !CONFIG.smooth) on = false;   // nothing animates; graphs redraw on data
-  if (on && !animTimer) animTick();
-  else if (!on && animTimer) { clearTimeout(animTimer); animTimer = null; }
+  if (on && !animTimer) { clearTimeout(jobTimer); jobTimer = null; animTick(); }
+  else if (!on && animTimer) { clearTimeout(animTimer); animTimer = null; armJobs(); }
 }
 const shouldAnimate = () => !locked && !document.hidden;
 
@@ -668,20 +694,28 @@ function scheduleGlitch() {
   }, (a + Math.random() * (b - a)) * 1000);
 }
 
+/* ambient blinkers that keep their own rhythm instead of the shared half-second one */
+function blinker(el, onMs, offMs) {
+  let on = true;
+  const step = () => {
+    on = !on;
+    if (shouldAnimate()) el.classList.toggle('dark', !on);
+    later(el, (on ? onMs : offMs) * rnd(.85, 1.15), step);
+  };
+  later(el, onMs * Math.random(), step);
+}
+
 /* ============================================================
    Clock
    ============================================================ */
 const DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
-/* One tick every half second, aligned to the wall clock, applies the clock, the blink
-   and the newest stats together, so the page renders at most two frames per second
-   apart from the rain. Each frame is a full-screen texture for plasmashell, so fewer
-   frames is what keeps the wallpaper cheap. */
-let pending = null;
+/* One tick every half second, aligned to the wall clock, drives the clock and the shared
+   blink (alerts and events flash in unison on purpose). Stats are not applied here: each
+   panel picks them up on its own schedule, see render(). */
 function tick() {
   const d = new Date();
   if (shouldAnimate()) {
     document.body.classList.toggle('blink-off', d.getMilliseconds() >= 500);
-    if (pending) { render(pending); pending = null; }
     setText('clock', `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`);
     const date = `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}`;
     const key = DAYS[d.getDay()] + date;
@@ -1016,83 +1050,116 @@ function fmtUptime(sec) {
   return (d ? d + 'd ' : '') + pad(h) + ':' + pad(m);
 }
 
-function render(d) {
+/* Each item (a readout group, a core bar, a graph) applies a new sample on its own
+   schedule: a fixed random delay picked at load, plus jitter for readouts, and some only
+   take every 2nd or 3rd sample. So the screen ripples instead of changing in lock step.
+   Graphs get no jitter, so each scrolls at a steady 1 Hz, just out of phase. */
+const items = new Map();
+function stagger(key, fn, { every = 1, jitter = 180 } = {}) {
+  let it = items.get(key);
+  if (!it) items.set(key, it = { delay: rnd(0, CONFIG.pollMs * .8), n: (Math.random() * every) | 0 });
+  if (it.n++ % every) return;
+  later(key, Math.max(0, Math.min(CONFIG.pollMs * .9, it.delay + rnd(-jitter, jitter))), fn);
+}
+
+function render(d, staggered = false) {
+  const at = staggered ? stagger : (key, fn) => fn();
   if (!built) build(d);
   updateAlert(d);       // first, so everything below draws in the right palette
-  renderMedia(d.media);
   lastStats = d;
   if (!ev.override.host) setHost((d.host || 'NODE').toUpperCase());
   setText('node', `${d.user}@${d.host.toLowerCase()}`);
   setText('f-user', d.user);
+  at('media', () => renderMedia(d.media));
 
   // CPU
-  setText('cpu-meta', `${d.cpu.model} // ${d.cpu.cores}C/${d.cpu.threads}T`);
-  setText('cpu-total', d.cpu.total.toFixed(1));
-  setText('cpu-freq', d.cpu.freq != null ? d.cpu.freq.toFixed(2) : '--');
-  setText('cpu-temp', d.cpu.temp != null ? d.cpu.temp.toFixed(0) : '--');
-  setText('cpu-load', d.cpu.load.map(x => x.toFixed(2)).join(' '));
-  [...$('cores').children].forEach((el, i) => {
+  at('cpu', () => {
+    setText('cpu-meta', `${d.cpu.model} // ${d.cpu.cores}C/${d.cpu.threads}T`);
+    setText('cpu-total', d.cpu.total.toFixed(1));
+    setText('cpu-freq', d.cpu.freq != null ? d.cpu.freq.toFixed(2) : '--');
+  });
+  at('cpu-temp', () => setText('cpu-temp', d.cpu.temp != null ? d.cpu.temp.toFixed(0) : '--'), { every: 2 });
+  at('cpu-load', () => setText('cpu-load', d.cpu.load.map(x => x.toFixed(2)).join(' ')), { every: 3 });
+  [...$('cores').children].forEach((el, i) => at('core' + i, () => {
     const p = d.cpu.per[i] || 0, c = loadColor(p);
     el.style.setProperty('--bc', c);
     setText(el.querySelector('b'), p.toFixed(0) + '%');
     setBar(el.querySelector('.bar'), p);
-  });
+  }, { jitter: 300 }));
 
   // MEM
-  setText('mem-used', gib(d.mem.used));
-  setText('mem-total', gib(d.mem.total));
-  setText('mem-pct', d.mem.pct.toFixed(0) + '%');
-  setBar('mem-bar', d.mem.pct);
-  setText('swap', `${gib(d.mem.swap_used)} / ${gib(d.mem.swap_total)} GiB`);
-  setText('swap-pct', d.mem.swap_pct.toFixed(0) + '%');
-  setBar('swap-bar', d.mem.swap_pct);
+  at('mem', () => {
+    setText('mem-used', gib(d.mem.used));
+    setText('mem-total', gib(d.mem.total));
+    setText('mem-pct', d.mem.pct.toFixed(0) + '%');
+    setBar('mem-bar', d.mem.pct);
+  });
+  at('swap', () => {
+    setText('swap', `${gib(d.mem.swap_used)} / ${gib(d.mem.swap_total)} GiB`);
+    setText('swap-pct', d.mem.swap_pct.toFixed(0) + '%');
+    setBar('swap-bar', d.mem.swap_pct);
+  }, { every: 2 });
 
   // DATA
-  renderDisks(d.disks);
-  setText('io-r', fmtRate(d.io.read));
-  setText('io-w', fmtRate(d.io.write));
+  at('disks', () => renderDisks(d.disks), { every: 2 });
+  at('io', () => {
+    setText('io-r', fmtRate(d.io.read));
+    setText('io-w', fmtRate(d.io.write));
+  });
 
   // NET
-  setText('net-ip', d.net.ip || 'NO LINK');
-  setText('net-if', d.net.iface || '--');
-  const [dv, du] = rateParts(d.net.down), [uv, uu] = rateParts(d.net.up);
-  setText('net-down', dv); setText('net-down-u', du);
-  setText('net-up', uv); setText('net-up-u', uu);
-  setText('net-tdown', fmtSize(d.net.total_down));
-  setText('net-tup', fmtSize(d.net.total_up));
+  at('net-if', () => {
+    setText('net-ip', d.net.ip || 'NO LINK');
+    setText('net-if', d.net.iface || '--');
+  }, { every: 3 });
+  at('net-down', () => { const [v, u] = rateParts(d.net.down); setText('net-down', v); setText('net-down-u', u); });
+  at('net-up', () => { const [v, u] = rateParts(d.net.up); setText('net-up', v); setText('net-up-u', u); });
+  at('net-total', () => {
+    setText('net-tdown', fmtSize(d.net.total_down));
+    setText('net-tup', fmtSize(d.net.total_up));
+  }, { every: 2 });
 
   // GPU
   if (d.gpu) {
     const g = d.gpu;
-    setText('gpu-name', g.name.replace(/^NVIDIA\s+(GeForce\s+)?/i, ''));
-    setText('gpu-util', g.util != null ? g.util : '--');
-    setText('gpu-temp', g.temp != null ? g.temp : '--');
-    const mp = g.mem_total ? g.mem_used / g.mem_total * 100 : 0;
-    setText('gpu-mem', `${gib(g.mem_used || 0)} / ${gib(g.mem_total || 0)} GiB`);
-    setText('gpu-mem-pct', mp.toFixed(0) + '%');
-    setBar('gpu-bar', mp);
-    setText('gpu-pwr', g.power != null ? `${g.power.toFixed(0)} / ${g.power_limit ? g.power_limit.toFixed(0) : '--'} W` : '-- W');
-    setText('gpu-fan', g.fan != null ? g.fan + '%' : '--');
+    at('gpu', () => {
+      setText('gpu-name', g.name.replace(/^NVIDIA\s+(GeForce\s+)?/i, ''));
+      setText('gpu-util', g.util != null ? g.util : '--');
+      setText('gpu-temp', g.temp != null ? g.temp : '--');
+    });
+    at('gpu-mem', () => {
+      const mp = g.mem_total ? g.mem_used / g.mem_total * 100 : 0;
+      setText('gpu-mem', `${gib(g.mem_used || 0)} / ${gib(g.mem_total || 0)} GiB`);
+      setText('gpu-mem-pct', mp.toFixed(0) + '%');
+      setBar('gpu-bar', mp);
+    }, { every: 2 });
+    at('gpu-pwr', () => {
+      setText('gpu-pwr', g.power != null ? `${g.power.toFixed(0)} / ${g.power_limit ? g.power_limit.toFixed(0) : '--'} W` : '-- W');
+      setText('gpu-fan', g.fan != null ? g.fan + '%' : '--');
+    });
   }
 
   // processes
-  renderProcs('proc-cpu', d.procs.cpu, 'cpu');
-  renderProcs('proc-mem', d.procs.mem, 'mem');
+  at('proc-cpu', () => renderProcs('proc-cpu', d.procs.cpu, 'cpu'), { every: 2 });
+  at('proc-mem', () => renderProcs('proc-mem', d.procs.mem, 'mem'), { every: 3 });
 
   // footer
-  setText('uptime', fmtUptime(d.uptime));
-  const integ = integrity(d);
-  const ie = $('integrity');
-  setText(ie, integ.toFixed(1) + '%');
-  ie.style.color = integ >= 90 ? COLORS.cyan : integ >= 75 ? COLORS.yellow : COLORS.magenta;
+  at('footer', () => {
+    setText('uptime', fmtUptime(d.uptime));
+    const integ = integrity(d);
+    const ie = $('integrity');
+    setText(ie, integ.toFixed(1) + '%');
+    ie.style.color = integ >= 90 ? COLORS.cyan : integ >= 75 ? COLORS.yellow : COLORS.magenta;
+  }, { every: 2 });
   if (!ev.override.ice) setIce(d.ice ? 'ONLINE' : 'OFFLINE');
 
-  // graphs
+  // graphs: samples are recorded now, so none is lost; each scrolls in at its own moment
   gCpu.push([d.cpu.total]);
   gMem.push([d.mem.pct]);
   gIo.push([d.io.read, d.io.write]);
   gNet.push([d.net.down, d.net.up]);
   if (d.gpu && graphs[4]) graphs[4].push([d.gpu.util || 0]);
+  if (!CONFIG.smooth) graphs.forEach((g, i) => at('graph' + i, () => g.show(), { jitter: 0 }));
 }
 
 function setLink(ok) {
@@ -1160,7 +1227,7 @@ async function poll() {
     setLink(true);
     locked = !!d.locked || !!d.fullscreen;   // the wallpaper can't be seen either way: stop drawing
     if (locked) next = CONFIG.lockedPollMs;
-    else pending = d;   // applied on the next tick
+    else render(d, true);   // panels apply it on their own schedules
   } catch (e) {
     setLink(false);
     next = 3000;
@@ -1178,6 +1245,7 @@ async function prefill() {
       gCpu.push([cpu]); gMem.push([mem]); gIo.push([rd, wr]); gNet.push([dn, up]);
       if (graphs[4] && gpu != null) graphs[4].push([gpu]);
     }
+    for (const g of graphs) g.show();
   } catch (e) { /* backend not up yet; graphs fill as data arrives */ }
 }
 
@@ -1200,6 +1268,8 @@ async function boot() {
   if (CONFIG.events.preview) ev.next = performance.now() + 2000; else scheduleEvent();
   tick();
   scheduleGlitch();
+  blinker($('link'), 1100, 450);
+  blinker($('cursor'), 530, 530);
 
   // first frame: build the layout, then pre-fill graph history
   if (CONFIG.mock) render(mock.next());
