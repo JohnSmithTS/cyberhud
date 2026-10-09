@@ -91,8 +91,10 @@ body.blink-off .blink, .blinker.dark { visibility: hidden; }
 #clock {
   font: 700 84px/0.9 'Orbitron', sans-serif; letter-spacing: 4px; color: var(--cyan);
   text-shadow: 0 0 14px rgba(0, 240, 255, .45), 2px 0 var(--magenta);
-  font-variant-numeric: tabular-nums;
 }
+/* Orbitron has no tabular digits, so each digit sits in a cell as wide as the widest
+   one (measured at boot); otherwise the right-aligned clock shifts as the time changes */
+#clock i { display: inline-block; width: var(--dw, .8em); text-align: center; font-style: normal; }
 #date { margin-top: 12px; font-size: 27px; letter-spacing: 3px; color: var(--dim); }
 #date b { color: var(--yellow); font-weight: normal; }
 
@@ -708,6 +710,17 @@ function blinker(el, onMs, offMs) {
 /* ============================================================
    Clock
    ============================================================ */
+let clockCells = [];
+function buildClock() {
+  const c = $('clock');
+  c.innerHTML = '<i>0</i><i>0</i>:<i>0</i><i>0</i>:<i>0</i><i>0</i>';
+  clockCells = [...c.querySelectorAll('i')];
+  const st = getComputedStyle(c), ctx = document.createElement('canvas').getContext('2d');
+  ctx.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+  let w = 0;
+  for (const ch of '0123456789') w = Math.max(w, ctx.measureText(ch).width);
+  c.style.setProperty('--dw', Math.ceil(w + (parseFloat(st.letterSpacing) || 0)) + 'px');
+}
 const DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 /* One tick every half second, aligned to the wall clock, drives the clock and the shared
    blink (alerts and events flash in unison on purpose). Stats are not applied here: each
@@ -716,7 +729,8 @@ function tick() {
   const d = new Date();
   if (shouldAnimate()) {
     document.body.classList.toggle('blink-off', d.getMilliseconds() >= 500);
-    setText('clock', `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`);
+    const t = pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds());
+    clockCells.forEach((el, i) => setText(el, t[i]));
     const date = `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}`;
     const key = DAYS[d.getDay()] + date;
     if (cache.get('date') !== key) { cache.set('date', key); $('date').innerHTML = `<b>${DAYS[d.getDay()]}</b> // ${date} // NIGHT CITY TIME`; }
@@ -1266,6 +1280,7 @@ async function boot() {
   if (CONFIG.rain) rain.init(); else rain.cv.style.display = 'none';
   if (!CONFIG.crt) $('crt').style.display = 'none';
   if (CONFIG.events.preview) ev.next = performance.now() + 2000; else scheduleEvent();
+  buildClock();
   tick();
   scheduleGlitch();
   blinker($('link'), 1100, 450);
