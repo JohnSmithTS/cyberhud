@@ -141,30 +141,60 @@ class LockWatcher:
 # ---------------------------------------------------------------- fullscreen
 
 class FullscreenWatcher:
-    """True while the focused window is fullscreen (a game, a fullscreen video). The
-    wallpaper is hidden then, so the page stops drawing, the same as when locked."""
+    """Geometry [x, y, w, h] of the focused window while it is fullscreen (a game, a
+    fullscreen video), else None. The wallpaper on that screen is hidden then, so the
+    page stops drawing there, the same as when locked."""
 
-    def __init__(self):
-        self.active = False
-        if os.environ.get("DISPLAY") and shutil.which("xprop"):
+    X_VARS = ("DISPLAY", "XAUTHORITY")
+
+    def __init__(self, locker):
+        self.active = None
+        self.locker = locker
+        self.env = None
+        if shutil.which("xprop") and shutil.which("xwininfo"):
             threading.Thread(target=self._run, daemon=True).start()
 
-    @staticmethod
-    def _xprop(*args):
-        return subprocess.run(["xprop", *args], capture_output=True, text=True, timeout=2).stdout
+    def _x_env(self):
+        """The service usually starts before the desktop session hands DISPLAY to systemd,
+        so look it up again (from our own environment, then systemd's) until it is known."""
+        found = {k: os.environ[k] for k in self.X_VARS if os.environ.get(k)}
+        if "DISPLAY" not in found:
+            try:
+                out = subprocess.run(["systemctl", "--user", "show-environment"],
+                                     capture_output=True, text=True, timeout=2).stdout
+            except (OSError, subprocess.SubprocessError):
+                out = ""
+            for line in out.splitlines():
+                k, _, v = line.partition("=")
+                if k in self.X_VARS and v:
+                    found[k] = v
+        return {**os.environ, **found} if "DISPLAY" in found else None
+
+    def _x(self, *cmd):
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=2, env=self.env).stdout
 
     def _check(self):
-        m = re.search(r"window id # (0x[0-9a-f]+)", self._xprop("-root", "_NET_ACTIVE_WINDOW"))
+        m = re.search(r"window id # (0x[0-9a-f]+)", self._x("xprop", "-root", "_NET_ACTIVE_WINDOW"))
         if not m or int(m.group(1), 16) == 0:
-            return False
-        return "_NET_WM_STATE_FULLSCREEN" in self._xprop("-id", m.group(1), "_NET_WM_STATE")
+            return None
+        if "_NET_WM_STATE_FULLSCREEN" not in self._x("xprop", "-id", m.group(1), "_NET_WM_STATE"):
+            return None
+        info = self._x("xwininfo", "-id", m.group(1))
+        geo = [re.search(rf"{k}:\s+(-?\d+)", info) for k in
+               ("Absolute upper-left X", "Absolute upper-left Y", "Width", "Height")]
+        return [int(g.group(1)) for g in geo] if all(geo) else [0, 0, 0, 0]  # unknown: covers all
 
     def _run(self):
         while True:
-            try:
-                self.active = self._check()
-            except (OSError, subprocess.SubprocessError):
-                self.active = False
+            if self.env is None:
+                self.env = self._x_env()
+            if self.env is None or self.locker.locked:  # no X yet; or locked, which pauses the page anyway
+                self.active = None
+            else:
+                try:
+                    self.active = self._check()
+                except (OSError, subprocess.SubprocessError):
+                    self.active = None
             time.sleep(FULLSCREEN_EVERY)
 
 
@@ -354,7 +384,7 @@ class Collector:
         self.history = deque(maxlen=HISTORY_LEN)
         self.locker = LockWatcher()
         self.media = MediaWatcher(self.locker)
-        self.fullscreen = FullscreenWatcher()
+        self.fullscreen = FullscreenWatcher(self.locker)
         try:    # open pages reload themselves when this changes (i.e. after a reinstall)
             self.page_version = int(os.path.getmtime(os.path.join(WEB_DIR, "index.html")))
         except OSError:

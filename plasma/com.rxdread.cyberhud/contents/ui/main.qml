@@ -1,12 +1,18 @@
 // CyberHUD wallpaper: a WebEngineView showing the dashboard served by the
 // cyberhud backend on 127.0.0.1. Plasma creates one instance per screen.
 import QtQuick 2.15
+import QtQuick.Window 2.15
 import QtWebEngine 1.10
 
 Item {
     id: root
 
-    readonly property string hudUrl: wallpaper.configuration.Url || "http://127.0.0.1:47800/"
+    // The page is told which screen it is on (in X11 pixels), so a fullscreen window on
+    // another monitor doesn't pause it.
+    readonly property string baseUrl: wallpaper.configuration.Url || "http://127.0.0.1:47800/"
+    readonly property real dpr: Screen.devicePixelRatio || 1
+    readonly property string hudUrl: baseUrl + (baseUrl.indexOf("?") < 0 ? "?" : "&") + "screen=" +
+        [Screen.virtualX, Screen.virtualY, Screen.width, Screen.height].map(v => Math.round(v * dpr)).join(",")
 
     // Shown until the page paints, and if the backend is down.
     Rectangle {

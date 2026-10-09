@@ -144,7 +144,7 @@ body.blink-off .panel.crit::before { opacity: .15; }
 .ev-box {
   --ec: var(--magenta);
   width: 1000px; box-sizing: border-box; padding: 26px 40px 30px;
-  background: rgba(5, 1, 10, .985); border: 2px solid var(--ec); box-shadow: 0 0 40px color-mix(in srgb, var(--ec) 45%, transparent);
+  background: rgba(5, 1, 10, .985); border: 2px solid var(--ec); box-shadow: 0 0 40px var(--eg, rgba(255, 42, 109, .45));
   display: flex; flex-direction: column; gap: 8px; font-size: 29px; letter-spacing: 2px; color: var(--bright);
 }
 .ev-title { font: 900 38px/1.15 'Orbitron', sans-serif; letter-spacing: 4px; color: var(--ec); margin-bottom: 8px; }
@@ -188,8 +188,6 @@ body.blink-off .hex.alt, body:not(.blink-off) .hex:not(.alt) { opacity: .3; }
 /* Ghost in the Shell: Laughing Man homage */
 .lm { display: flex; align-items: center; gap: 48px; }
 .lm svg { width: 380px; height: 380px; flex: none; filter: drop-shadow(0 0 24px rgba(40, 120, 255, .65)); }
-.lm .spin { transform-origin: 100px 100px; animation: lm-spin 14s linear infinite; }
-@keyframes lm-spin { to { transform: rotate(-360deg); } }
 .lm .ev-box { --ec: #3D8BFF; width: 900px; }
 
 .hazard {
@@ -434,6 +432,7 @@ const CONFIG = {
   crt: params.get('crt') !== '0',                // scanline + vignette overlay
   reserveBottom: Number(params.get('bottom') ?? 58),  // keep clear for the Plasma panel (44px + margin)
   mock: params.has('mock'),
+  screen: (params.get('screen') || '').split(',').map(Number).filter(Number.isFinite),  // x,y,w,h, from main.qml
   alert: {                          // red alert: limits, and how long they must hold
     cpuTemp: 85,                    // °C
     gpuTemp: 83,                    // °C
@@ -653,6 +652,7 @@ let animTimer = null, locked = false;
 /* Deferred jobs, keyed so a newer job replaces one still waiting. While the rain runs they
    are flushed inside its frames, so staggered updates add no frames of their own. */
 const jobs = new Map();
+const JOB_SLOT_MS = 250;
 let jobTimer = null;
 function later(key, ms, fn) {
   jobs.set(key, { due: performance.now() + ms, fn });
@@ -666,7 +666,9 @@ function armJobs() {
   if (!jobs.size) return;
   let due = Infinity;
   for (const j of jobs.values()) due = Math.min(due, j.due);
-  jobTimer = setTimeout(() => { runJobs(performance.now()); if (!animTimer) armJobs(); }, Math.max(0, due - performance.now()));
+  // nothing else is drawing: round up to the next slot so jobs share frames (4 per second)
+  const slot = Math.ceil(due / JOB_SLOT_MS) * JOB_SLOT_MS;
+  jobTimer = setTimeout(() => { runJobs(slot); if (!animTimer) armJobs(); }, Math.max(0, slot - performance.now()));
 }
 
 function animTick() {
@@ -677,6 +679,7 @@ function animTick() {
   animTimer = setTimeout(animTick, 1000 / CONFIG.fps);
 }
 function setAnimating(on) {
+  if (on) resumeBlinkers();
   if (!CONFIG.rain && !CONFIG.smooth) on = false;   // nothing animates; graphs redraw on data
   if (on && !animTimer) { clearTimeout(jobTimer); jobTimer = null; animTick(); }
   else if (!on && animTimer) { clearTimeout(animTimer); animTimer = null; armJobs(); }
@@ -693,19 +696,24 @@ function scheduleGlitch() {
       setTimeout(() => h.classList.remove('glitch'), 400);
     }
     scheduleGlitch();
-  }, (a + Math.random() * (b - a)) * 1000);
+  }, rnd(a, b) * 1000);
 }
 
 /* ambient blinkers that keep their own rhythm instead of the shared half-second one */
+const blinkers = [];
 function blinker(el, onMs, offMs) {
-  let on = true;
+  const b = { on: true, parked: false };
+  b.start = () => { b.parked = false; later(el, onMs * Math.random(), step); };
   const step = () => {
-    on = !on;
-    if (shouldAnimate()) el.classList.toggle('dark', !on);
-    later(el, (on ? onMs : offMs) * rnd(.85, 1.15), step);
+    if (!shouldAnimate()) { b.parked = true; return; }   // don't keep waking the page; resumeBlinkers() restarts it
+    b.on = !b.on;
+    el.classList.toggle('dark', !b.on);
+    later(el, (b.on ? onMs : offMs) * rnd(.85, 1.15), step);
   };
-  later(el, onMs * Math.random(), step);
+  blinkers.push(b);
+  b.start();
 }
+function resumeBlinkers() { for (const b of blinkers) if (b.parked) b.start(); }
 
 /* ============================================================
    Clock
@@ -855,6 +863,7 @@ function updateAlert(d) {
     b.className = 'blink'; b.textContent = '⚠ RED ALERT';
     $('alert-banner').replaceChildren(b, ' // ' + text);
   }
+  return new Set(probs.map(p => p[0]));   // panels with a problem right now
 }
 
 /* ============================================================
@@ -898,6 +907,7 @@ const hexBytes = n => Array.from({ length: n }, () => ((Math.random() * 256) | 0
 const eventOk = () => !locked && !document.hidden && !alertState.on;
 
 function setHost(name) { setText('host', name); $('host').dataset.text = name; }
+const hostLabel = d => ((d && d.host) || 'NODE').toUpperCase();
 function setIce(text) {
   setText('ice', text);
   $('ice').style.color = text === 'ONLINE' ? COLORS.cyan : COLORS.magenta;
@@ -931,18 +941,20 @@ function endEvent() {
   rain.speed = 1; rain.tint = null;
   $('event').className = ''; $('event').replaceChildren();
   $('host').classList.remove('hacked');
-  if (lastStats) { setHost((lastStats.host || 'NODE').toUpperCase()); setIce(lastStats.ice ? 'ONLINE' : 'OFFLINE'); }
+  if (lastStats) { setHost(hostLabel(lastStats)); setIce(lastStats.ice ? 'ONLINE' : 'OFFLINE'); }
   scheduleEvent();
 }
 
 /* a terminal-style box whose lines type themselves out */
 function term(parent, title, color, wait) {
   const el = document.createElement('div'), t = document.createElement('div');
-  el.className = 'ev-box'; el.style.setProperty('--ec', color);
+  // --eg is the glow: color-mix() would do it in CSS, but QtWebEngine 5.15 predates it
+  const tint = c => { el.style.setProperty('--ec', c); el.style.setProperty('--eg', rgba(c, .45)); };
+  el.className = 'ev-box'; tint(color);
   t.className = 'ev-title'; t.textContent = title;
   el.append(t); parent.append(el);
   return {
-    title(text, c) { t.textContent = text; if (c) el.style.setProperty('--ec', c); },
+    title(text, c) { t.textContent = text; if (c) tint(c); },
     async line(text, cls = '') {
       const l = document.createElement('div');
       l.className = 'ev-line ' + cls; el.append(l);
@@ -1041,6 +1053,14 @@ const EVENTS = {
     const wrap = document.createElement('div');
     wrap.className = 'lm'; wrap.innerHTML = LAUGHING_MAN_SVG;
     box.append(wrap);
+    // the ring turns once per 14 s; stepped from the job loop (an infinite CSS animation
+    // would render at full vsync rate), and it stops once endEvent() removes it
+    const ring = wrap.querySelector('.spin'), t0 = performance.now();
+    (function turn() {
+      if (!ring.isConnected) return;
+      ring.setAttribute('transform', `rotate(${-((performance.now() - t0) / 14000 * 360) % 360} 100 100)`);
+      later(ring, 1000 / CONFIG.fps, turn);
+    })();
     rain.tint = '#3D8BFF';
     const t = term(wrap, 'GHOST HACK DETECTED', '#3D8BFF', wait);
     await wait(800);
@@ -1055,7 +1075,7 @@ const EVENTS = {
     await t.line('"the net is vast and infinite."', 'dim');
     await wait(5000);
     $('host').classList.remove('hacked');
-    await scrambleHost(((lastStats && lastStats.host) || 'NODE').toUpperCase(), wait);
+    await scrambleHost(hostLabel(lastStats), wait);
   },
 };
 
@@ -1077,11 +1097,15 @@ function stagger(key, fn, { every = 1, jitter = 180 } = {}) {
 }
 
 function render(d, staggered = false) {
-  const at = staggered ? stagger : (key, fn) => fn();
   if (!built) build(d);
-  updateAlert(d);       // first, so everything below draws in the right palette
+  const hot = updateAlert(d);       // first, so everything below draws in the right palette
+  // a panel with a problem updates at once, so it never contradicts the alert banner
+  const at = (key, fn, o = {}) => {
+    if (staggered && !hot.has(o.panel)) return stagger(key, fn, o);
+    jobs.delete(key); fn();
+  };
   lastStats = d;
-  if (!ev.override.host) setHost((d.host || 'NODE').toUpperCase());
+  if (!ev.override.host) setHost(hostLabel(d));
   setText('node', `${d.user}@${d.host.toLowerCase()}`);
   setText('f-user', d.user);
   at('media', () => renderMedia(d.media));
@@ -1092,7 +1116,7 @@ function render(d, staggered = false) {
     setText('cpu-total', d.cpu.total.toFixed(1));
     setText('cpu-freq', d.cpu.freq != null ? d.cpu.freq.toFixed(2) : '--');
   });
-  at('cpu-temp', () => setText('cpu-temp', d.cpu.temp != null ? d.cpu.temp.toFixed(0) : '--'), { every: 2 });
+  at('cpu-temp', () => setText('cpu-temp', d.cpu.temp != null ? d.cpu.temp.toFixed(0) : '--'), { every: 2, panel: 'p-cpu' });
   at('cpu-load', () => setText('cpu-load', d.cpu.load.map(x => x.toFixed(2)).join(' ')), { every: 3 });
   [...$('cores').children].forEach((el, i) => at('core' + i, () => {
     const p = d.cpu.per[i] || 0, c = loadColor(p);
@@ -1107,7 +1131,7 @@ function render(d, staggered = false) {
     setText('mem-total', gib(d.mem.total));
     setText('mem-pct', d.mem.pct.toFixed(0) + '%');
     setBar('mem-bar', d.mem.pct);
-  });
+  }, { panel: 'p-mem' });
   at('swap', () => {
     setText('swap', `${gib(d.mem.swap_used)} / ${gib(d.mem.swap_total)} GiB`);
     setText('swap-pct', d.mem.swap_pct.toFixed(0) + '%');
@@ -1115,7 +1139,7 @@ function render(d, staggered = false) {
   }, { every: 2 });
 
   // DATA
-  at('disks', () => renderDisks(d.disks), { every: 2 });
+  at('disks', () => renderDisks(d.disks), { every: 2, panel: 'p-data' });
   at('io', () => {
     setText('io-r', fmtRate(d.io.read));
     setText('io-w', fmtRate(d.io.write));
@@ -1140,7 +1164,7 @@ function render(d, staggered = false) {
       setText('gpu-name', g.name.replace(/^NVIDIA\s+(GeForce\s+)?/i, ''));
       setText('gpu-util', g.util != null ? g.util : '--');
       setText('gpu-temp', g.temp != null ? g.temp : '--');
-    });
+    }, { panel: 'p-gpu' });
     at('gpu-mem', () => {
       const mp = g.mem_total ? g.mem_used / g.mem_total * 100 : 0;
       setText('gpu-mem', `${gib(g.mem_used || 0)} / ${gib(g.mem_total || 0)} GiB`);
@@ -1221,6 +1245,15 @@ const mock = {
   },
 };
 
+/* is the fullscreen window [x, y, w, h] on this screen? (its center lies within it) */
+function covers(win) {
+  if (!win) return false;
+  const s = CONFIG.screen;
+  if (s.length !== 4 || !Array.isArray(win) || !win[2]) return true;   // screen or window unknown: assume covered
+  const cx = win[0] + win[2] / 2, cy = win[1] + win[3] / 2;
+  return cx >= s[0] && cx < s[0] + s[2] && cy >= s[1] && cy < s[1] + s[3];
+}
+
 let pollTimer = null, pageVersion = null;
 async function poll() {
   clearTimeout(pollTimer);
@@ -1239,8 +1272,10 @@ async function poll() {
       if (d.page !== pageVersion) { location.reload(); return; }
     }
     setLink(true);
-    locked = !!d.locked || !!d.fullscreen;   // the wallpaper can't be seen either way: stop drawing
+    const wasLocked = locked;
+    locked = !!d.locked || covers(d.fullscreen);   // the wallpaper can't be seen either way: stop drawing
     if (locked) next = CONFIG.lockedPollMs;
+    else if (wasLocked) { render(d); await prefill(); }   // graphs missed the pause: reload their history
     else render(d, true);   // panels apply it on their own schedules
   } catch (e) {
     setLink(false);
