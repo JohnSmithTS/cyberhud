@@ -322,6 +322,10 @@ class Collector:
         self.history = deque(maxlen=HISTORY_LEN)
         self.locker = LockWatcher()
         self.media = MediaWatcher(self.locker)
+        try:    # open pages reload themselves when this changes (i.e. after a reinstall)
+            self.page_version = int(os.path.getmtime(os.path.join(WEB_DIR, "index.html")))
+        except OSError:
+            self.page_version = None
         self.host = socket.gethostname()
         self.user = getpass.getuser()
         self.threads = psutil.cpu_count(logical=True)
@@ -521,6 +525,7 @@ class Collector:
         load = os.getloadavg()
         data = {
             "ts": time.time(),
+            "page": self.page_version,
             "host": self.host,
             "user": self.user,
             "uptime": time.time() - psutil.boot_time(),
@@ -578,6 +583,13 @@ class Handler(SimpleHTTPRequestHandler):
         # Reject DNS-rebinding style requests from web pages that resolve to 127.0.0.1.
         host = (self.headers.get("Host") or "").rsplit(":", 1)[0]
         return host in ("127.0.0.1", "localhost")
+
+    def end_headers(self):
+        # Page and fonts: always revalidate (cheap, via Last-Modified), so a reinstall is
+        # picked up on the next load instead of a cached copy.
+        if not self.path.startswith("/api/"):
+            self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
 
     def _json(self, body):
         self.send_response(200)

@@ -899,7 +899,7 @@ const mock = {
   },
 };
 
-let pollTimer = null;
+let pollTimer = null, pageVersion = null;
 async function poll() {
   clearTimeout(pollTimer);
   let next = CONFIG.pollMs;
@@ -911,6 +911,11 @@ async function poll() {
       d = await r.json();
     }
     if (!d.cpu) throw new Error('no data yet');
+    // a reinstall restarts the backend with a new page version: load the new page
+    if (d.page != null) {
+      pageVersion ??= d.page;
+      if (d.page !== pageVersion) { location.reload(); return; }
+    }
     setLink(true);
     locked = !!d.locked;
     if (locked) next = CONFIG.lockedPollMs;
