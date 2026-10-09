@@ -106,6 +106,22 @@ goes back to normal:
 | Pattern Blue (Evangelion) | `?event=angel` | NERV hex EMERGENCY band, then the three MAGI vote on the response |
 | The Laughing Man (Ghost in the Shell: SAC) | `?event=laughing` | the hostname gets hacked, the logo spins, Section 9 loses the trace |
 
+### Minor glitches
+
+Between those, every 20–40 minutes (random), something small goes wrong for a few seconds:
+
+| Glitch | Preview | What happens |
+|---|---|---|
+| Signal tear | `?event=tear` | one or two panels shudder sideways with their colors split |
+| Signal lost | `?event=signal` | a panel's feed drops to static (NO SIGNAL / FEED LOST / LINK DROPPED), then comes back |
+| Data corruption | `?event=corrupt` | a panel's readouts rot into garbage (CRC ERR), then a repair pass restores them |
+| Power fluctuation | `?event=brownout` | the whole HUD browns out and flickers, the rain stalls, the PSU reports a 12V dip |
+| Inbound probe | `?event=probe` | someone scans your ports; the NET panel and ICE show it, the ICE deflects it |
+| Alignment fault | `?event=drift` | a panel gets knocked out of its slot, then recalibrates back |
+
+A panel taken over by a glitch pauses its stats updates and catches up as soon as it ends.
+The gap between glitches is `CONFIG.events.minorEveryMin`.
+
 Events never start while the screen is locked, a fullscreen window is focused or a real red
 alert is up, and any of those ends a running event at once. They look nothing like the red
 alert, so a real problem is never mistaken for a show. Timing is in `CONFIG.events`.
@@ -147,7 +163,7 @@ Configure Desktop and Wallpaper > CyberHUD > Dashboard URL), for example
 | `crt=0` | no scanline/vignette overlay |
 | `bottom=N` | space kept clear for the Plasma panel, in 1080p pixels (default 58) |
 | `alert=1` | force red alert on, to preview it |
-| `event=NAME` | play an event 2 s after load: `ice`, `angel` or `laughing` |
+| `event=NAME` | play an event 2 s after load: `ice`, `angel`, `laughing`, or a minor glitch: `tear`, `signal`, `corrupt`, `brownout`, `probe`, `drift` |
 
 ## Notes
 

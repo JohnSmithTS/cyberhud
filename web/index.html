@@ -185,6 +185,33 @@ body.blink-off .hex.alt, body:not(.blink-off) .hex:not(.alt) { opacity: .3; }
 .magi .no { background: #E8202A; color: #000; border-color: #E8202A; }
 .nerv-res { font-weight: 900; font-size: 44px; letter-spacing: 8px; min-height: 52px; }
 
+/* minor glitches */
+.panel > .tag { z-index: 2; }
+.panel.lifted { z-index: 3; }
+.panel.rgb * { text-shadow: -3px 0 rgba(0, 240, 255, .75), 3px 0 rgba(255, 42, 109, .75) !important; }
+.tearbar {
+  position: absolute; left: -2%; width: 104%; z-index: 1; pointer-events: none; mix-blend-mode: screen;
+  background: repeating-linear-gradient(90deg, rgba(0, 240, 255, .5) 0 3px, transparent 3px 9px, rgba(255, 42, 109, .45) 9px 11px, transparent 11px 17px);
+}
+.fault { margin-left: 14px; padding: 0 8px; background: var(--bg); color: var(--c); }
+.nosig {
+  position: absolute; inset: 0; z-index: 1; display: flex; align-items: center; justify-content: center;
+  background: var(--bg);
+}
+.nosig canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; opacity: .55; }
+.nosig b {
+  position: relative; padding: 6px 18px; background: var(--bg); border: 2px solid var(--c);
+  font: 900 30px/1.2 'Orbitron', sans-serif; letter-spacing: 5px; color: var(--c); white-space: nowrap; text-align: center;
+}
+.nosig b i { display: block; font: 700 22px/1.3 var(--jp); font-style: normal; letter-spacing: 6px; }
+.toast {
+  position: absolute; right: 36px; bottom: calc(var(--reserve-bottom) + 64px); z-index: 4; width: 640px;
+  box-sizing: border-box; padding: 14px 22px 16px; background: rgba(5, 1, 10, .96);
+  border: 2px solid var(--tc); box-shadow: 0 0 24px var(--tg);
+  font-size: 24px; letter-spacing: 2px; color: var(--bright); display: flex; flex-direction: column; gap: 4px;
+}
+.toast .ev-title { font-size: 22px; margin: 0 0 4px; color: var(--tc); }
+
 /* Ghost in the Shell: Laughing Man homage */
 .lm { display: flex; align-items: center; gap: 48px; }
 .lm svg { width: 380px; height: 380px; flex: none; filter: drop-shadow(0 0 24px rgba(40, 120, 255, .65)); }
@@ -389,12 +416,12 @@ footer { display: flex; justify-content: space-between; font-size: 28px; letter-
   </div>
 
   <div id="procs">
-    <section class="panel cyan">
+    <section class="panel cyan" id="p-pcpu">
       <div class="tag">PROC // CPU<i>処理</i></div>
       <div class="meta">TOP 5 // <b>% OF TOTAL</b></div>
       <ol class="plist" id="proc-cpu"></ol>
     </section>
-    <section class="panel magenta">
+    <section class="panel magenta" id="p-pmem">
       <div class="tag">PROC // MEM<i>記憶</i></div>
       <div class="meta">TOP 5 // <b>RESIDENT</b></div>
       <ol class="plist" id="proc-mem"></ol>
@@ -446,8 +473,9 @@ const CONFIG = {
   },
   events: {                         // cosmetic random events (ICE failure, Pattern Blue, Laughing Man)
     everyMin: [120, 240],           // random gap between events, in minutes
+    minorEveryMin: [20, 40],        // minor glitches (signal tear, power dip, port probe ...), a few seconds each
     retryMin: [5, 15],              // if one is due while locked/fullscreen/alerting, try again after this
-    preview: params.get('event'),   // ?event=ice|angel|laughing plays it 2 s after load
+    preview: params.get('event'),   // ?event=NAME plays it 2 s after load (any event, major or minor)
   },
 };
 
@@ -901,7 +929,12 @@ function renderMedia(m) {
    real red alert, and either of those ends a running one on the spot.
    ============================================================ */
 class Abort extends Error {}
-const ev = { running: null, next: Infinity, last: null, override: {} };
+const ev = {
+  running: null, kind: null, last: null, override: {},
+  next: Infinity, nextMinor: Infinity,   // when the next major / minor event is due
+  cleanup: [],                           // undo steps registered by a running event, run by endEvent()
+  frozen: new Set(),                     // panel ids whose stats updates are paused by a minor event
+};
 const rnd = (a, b) => a + Math.random() * (b - a);
 const hexBytes = n => Array.from({ length: n }, () => ((Math.random() * 256) | 0).toString(16).toUpperCase().padStart(2, '0'));
 const eventOk = () => !locked && !document.hidden && !alertState.on;
@@ -913,36 +946,47 @@ function setIce(text) {
   $('ice').style.color = text === 'ONLINE' ? COLORS.cyan : COLORS.magenta;
 }
 
-function scheduleEvent([a, b] = CONFIG.events.everyMin) {
-  ev.next = performance.now() + rnd(a, b) * 60000;
+const pick = list => list[(Math.random() * list.length) | 0];
+function scheduleEvent(kind = 'major', range = kind === 'major' ? CONFIG.events.everyMin : CONFIG.events.minorEveryMin) {
+  const t = performance.now() + rnd(...range) * 60000;
+  if (kind === 'major') ev.next = t; else ev.nextMinor = t;
 }
 
 function eventTick() {      // called from tick(), twice a second
   if (ev.running) { if (!eventOk()) endEvent(); return; }
-  if (!built || performance.now() < ev.next) return;
-  if (!eventOk()) { scheduleEvent(CONFIG.events.retryMin); return; }
-  const names = Object.keys(EVENTS).filter(n => n !== ev.last);
-  runEvent(EVENTS[CONFIG.events.preview] ? CONFIG.events.preview : names[(Math.random() * names.length) | 0]);
+  if (!built) return;
+  const now = performance.now();
+  const kind = now >= ev.next ? 'major' : now >= ev.nextMinor ? 'minor' : null;
+  if (!kind) return;
+  if (!eventOk()) { scheduleEvent(kind, CONFIG.events.retryMin); return; }
+  const pool = kind === 'major' ? EVENTS : MINOR, want = CONFIG.events.preview;
+  runEvent(kind, pool[want] ? want : pick(Object.keys(pool).filter(n => n !== ev.last)));
 }
 
-async function runEvent(name) {
+async function runEvent(kind, name) {
   const token = {};
-  ev.running = token; ev.last = name;
-  $('event').className = 'on';
+  ev.running = token; ev.kind = kind; ev.last = name;
+  if (kind === 'major') $('event').className = 'on';
   // every pause goes through wait(), which bails out once the event has been ended
   const wait = ms => new Promise(r => setTimeout(r, ms)).then(() => { if (ev.running !== token) throw new Abort(); });
-  try { await EVENTS[name]($('event'), wait); }
+  try { await (kind === 'major' ? EVENTS : MINOR)[name]($('event'), wait); }
   catch (e) { if (!(e instanceof Abort)) console.error('event', name, e); }
   finally { if (ev.running === token) endEvent(); }
 }
 
 function endEvent() {
-  ev.running = null; ev.override = {};
+  const kind = ev.kind;
+  ev.running = null; ev.kind = null; ev.override = {};
+  for (const undo of ev.cleanup.splice(0).reverse()) { try { undo(); } catch (e) { console.error('event cleanup', e); } }
+  ev.frozen.clear();      // frozen panels catch up on the next sample
   rain.speed = 1; rain.tint = null;
   $('event').className = ''; $('event').replaceChildren();
   $('host').classList.remove('hacked');
   if (lastStats) { setHost(hostLabel(lastStats)); setIce(lastStats.ice ? 'ONLINE' : 'OFFLINE'); }
-  scheduleEvent();
+  scheduleEvent(kind);
+  // and keep the other kind from following straight on
+  const gap = performance.now() + 60000;
+  if (kind === 'major') ev.nextMinor = Math.max(ev.nextMinor, gap); else ev.next = Math.max(ev.next, gap);
 }
 
 /* a terminal-style box whose lines type themselves out */
@@ -1101,6 +1145,7 @@ function render(d, staggered = false) {
   const hot = updateAlert(d);       // first, so everything below draws in the right palette
   // a panel with a problem updates at once, so it never contradicts the alert banner
   const at = (key, fn, o = {}) => {
+    if (ev.frozen.has(o.panel)) return;     // a minor event owns this panel for now
     if (staggered && !hot.has(o.panel)) return stagger(key, fn, o);
     jobs.delete(key); fn();
   };
@@ -1115,15 +1160,15 @@ function render(d, staggered = false) {
     setText('cpu-meta', `${d.cpu.model} // ${d.cpu.cores}C/${d.cpu.threads}T`);
     setText('cpu-total', d.cpu.total.toFixed(1));
     setText('cpu-freq', d.cpu.freq != null ? d.cpu.freq.toFixed(2) : '--');
-  });
+  }, { panel: 'p-cpu' });
   at('cpu-temp', () => setText('cpu-temp', d.cpu.temp != null ? d.cpu.temp.toFixed(0) : '--'), { every: 2, panel: 'p-cpu' });
-  at('cpu-load', () => setText('cpu-load', d.cpu.load.map(x => x.toFixed(2)).join(' ')), { every: 3 });
+  at('cpu-load', () => setText('cpu-load', d.cpu.load.map(x => x.toFixed(2)).join(' ')), { every: 3, panel: 'p-cpu' });
   [...$('cores').children].forEach((el, i) => at('core' + i, () => {
     const p = d.cpu.per[i] || 0, c = loadColor(p);
     el.style.setProperty('--bc', c);
     setText(el.querySelector('b'), p.toFixed(0) + '%');
     setBar(el.querySelector('.bar'), p);
-  }, { jitter: 300 }));
+  }, { jitter: 300, panel: 'p-cpu' }));
 
   // MEM
   at('mem', () => {
@@ -1136,26 +1181,26 @@ function render(d, staggered = false) {
     setText('swap', `${gib(d.mem.swap_used)} / ${gib(d.mem.swap_total)} GiB`);
     setText('swap-pct', d.mem.swap_pct.toFixed(0) + '%');
     setBar('swap-bar', d.mem.swap_pct);
-  }, { every: 2 });
+  }, { every: 2, panel: 'p-mem' });
 
   // DATA
   at('disks', () => renderDisks(d.disks), { every: 2, panel: 'p-data' });
   at('io', () => {
     setText('io-r', fmtRate(d.io.read));
     setText('io-w', fmtRate(d.io.write));
-  });
+  }, { panel: 'p-data' });
 
   // NET
   at('net-if', () => {
     setText('net-ip', d.net.ip || 'NO LINK');
     setText('net-if', d.net.iface || '--');
-  }, { every: 3 });
-  at('net-down', () => { const [v, u] = rateParts(d.net.down); setText('net-down', v); setText('net-down-u', u); });
-  at('net-up', () => { const [v, u] = rateParts(d.net.up); setText('net-up', v); setText('net-up-u', u); });
+  }, { every: 3, panel: 'p-net' });
+  at('net-down', () => { const [v, u] = rateParts(d.net.down); setText('net-down', v); setText('net-down-u', u); }, { panel: 'p-net' });
+  at('net-up', () => { const [v, u] = rateParts(d.net.up); setText('net-up', v); setText('net-up-u', u); }, { panel: 'p-net' });
   at('net-total', () => {
     setText('net-tdown', fmtSize(d.net.total_down));
     setText('net-tup', fmtSize(d.net.total_up));
-  }, { every: 2 });
+  }, { every: 2, panel: 'p-net' });
 
   // GPU
   if (d.gpu) {
@@ -1170,16 +1215,16 @@ function render(d, staggered = false) {
       setText('gpu-mem', `${gib(g.mem_used || 0)} / ${gib(g.mem_total || 0)} GiB`);
       setText('gpu-mem-pct', mp.toFixed(0) + '%');
       setBar('gpu-bar', mp);
-    }, { every: 2 });
+    }, { every: 2, panel: 'p-gpu' });
     at('gpu-pwr', () => {
       setText('gpu-pwr', g.power != null ? `${g.power.toFixed(0)} / ${g.power_limit ? g.power_limit.toFixed(0) : '--'} W` : '-- W');
       setText('gpu-fan', g.fan != null ? g.fan + '%' : '--');
-    });
+    }, { panel: 'p-gpu' });
   }
 
   // processes
-  at('proc-cpu', () => renderProcs('proc-cpu', d.procs.cpu, 'cpu'), { every: 2 });
-  at('proc-mem', () => renderProcs('proc-mem', d.procs.mem, 'mem'), { every: 3 });
+  at('proc-cpu', () => renderProcs('proc-cpu', d.procs.cpu, 'cpu'), { every: 2, panel: 'p-pcpu' });
+  at('proc-mem', () => renderProcs('proc-mem', d.procs.mem, 'mem'), { every: 3, panel: 'p-pmem' });
 
   // footer
   at('footer', () => {
@@ -1197,7 +1242,7 @@ function render(d, staggered = false) {
   gIo.push([d.io.read, d.io.write]);
   gNet.push([d.net.down, d.net.up]);
   if (d.gpu && graphs[4]) graphs[4].push([d.gpu.util || 0]);
-  if (!CONFIG.smooth) graphs.forEach((g, i) => at('graph' + i, () => g.show(), { jitter: 0 }));
+  if (!CONFIG.smooth) graphs.forEach((g, i) => at('graph' + i, () => g.show(), { jitter: 0, panel: g.box.closest('.panel').id }));
 }
 
 function setLink(ok) {
@@ -1299,6 +1344,170 @@ async function prefill() {
 }
 
 /* ============================================================
+   Minor glitches: a few seconds each, every 20-40 minutes. One panel
+   (or the whole HUD) misbehaves, then everything settles back. Each one
+   registers undo steps in ev.cleanup first, so ending it early (lock,
+   fullscreen, real alert) always leaves the screen as it was.
+   ============================================================ */
+const visiblePanels = () => [...document.querySelectorAll('.panel[id]')].filter(p => p.offsetParent);
+
+/* a short label in a panel's tag ("CRC ERR", "ALIGN FAULT"); returns a setter */
+function faultTag(panel, text) {
+  const f = document.createElement('span');
+  f.className = 'fault'; f.textContent = text;
+  panel.querySelector('.tag').append(f);
+  ev.cleanup.push(() => f.remove());
+  return t => { f.textContent = t; };
+}
+
+/* stop a panel's stats updates for the rest of the event */
+function freeze(panel) { ev.frozen.add(panel.id); }
+
+/* move a panel around; put back by the cleanup */
+function displace(panel) {
+  panel.classList.add('lifted');
+  ev.cleanup.push(() => { panel.style.transform = ''; panel.classList.remove('lifted', 'rgb'); });
+  return t => { panel.style.transform = t; };
+}
+
+/* a small terminal popup in the bottom right whose lines type themselves out */
+function toast(title, color, wait) {
+  const el = document.createElement('div'), t = document.createElement('div');
+  el.className = 'toast';
+  el.style.setProperty('--tc', color); el.style.setProperty('--tg', rgba(color, .35));
+  t.className = 'ev-title'; t.textContent = title;
+  el.append(t); stage.append(el);
+  ev.cleanup.push(() => el.remove());
+  return {
+    async line(text, cls = '') {
+      const l = document.createElement('div');
+      l.className = 'ev-line ' + cls; el.append(l);
+      for (let i = 2; i < text.length + 2; i += 2) { l.textContent = text.slice(0, i); await wait(28); }
+      return l;
+    },
+  };
+}
+
+const testIp = () => pick(['203.0.113', '198.51.100', '192.0.2']) + '.' + ((Math.random() * 254 + 1) | 0);   // documentation ranges
+
+const MINOR = {
+  /* signal tear: a panel shudders sideways with its colors split, in short bursts */
+  async tear(box, wait) {
+    for (const panel of visiblePanels().sort(() => Math.random() - .5).slice(0, Math.random() < .4 ? 2 : 1)) {
+      const move = displace(panel), bar = document.createElement('div');
+      bar.className = 'tearbar'; panel.append(bar);
+      ev.cleanup.push(() => bar.remove());
+      for (let i = 0, n = rnd(10, 16); i < n; i++) {
+        const calm = Math.random() < .3;
+        move(calm ? '' : `translateX(${rnd(-22, 22).toFixed(0)}px) skewX(${rnd(-5, 5).toFixed(1)}deg)`);
+        panel.classList.toggle('rgb', !calm && Math.random() < .7);
+        bar.style.display = calm ? 'none' : '';
+        bar.style.top = rnd(5, 85).toFixed(0) + '%'; bar.style.height = rnd(4, 22).toFixed(0) + 'px';
+        await wait(rnd(40, 130));
+      }
+      move(''); panel.classList.remove('rgb'); bar.remove();
+      await wait(rnd(300, 900));
+    }
+  },
+
+  /* signal lost: a panel's feed drops to static for a few seconds */
+  async signal(box, wait) {
+    const panel = pick(visiblePanels());
+    freeze(panel);
+    const ov = document.createElement('div'), cv = document.createElement('canvas'), label = document.createElement('b');
+    ov.className = 'nosig'; cv.width = 96; cv.height = 54;
+    const [en, jp] = pick([['NO SIGNAL', '信号なし'], ['FEED LOST', '映像切断'], ['LINK DROPPED', '再接続中']]);
+    const sub = document.createElement('i');
+    label.textContent = en; sub.textContent = jp; label.append(sub);
+    ov.append(cv, label); panel.append(ov);
+    ev.cleanup.push(() => ov.remove());
+    const ctx = cv.getContext('2d'), img = ctx.createImageData(96, 54);
+    const noise = () => {
+      for (let i = 0; i < img.data.length; i += 4) {
+        const v = Math.random() * 255;
+        img.data[i] = v * .6; img.data[i + 1] = v * .9; img.data[i + 2] = v; img.data[i + 3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+    };
+    for (const on of [1, 0, 1, 0, 1]) { ov.style.display = on ? '' : 'none'; noise(); await wait(rnd(50, 110)); }
+    for (let t = 0, n = rnd(2600, 4200); t < n; t += 70) {
+      noise(); label.style.visibility = (t / 500 | 0) % 2 ? 'hidden' : '';
+      await wait(70);
+    }
+    for (const on of [0, 1, 0]) { ov.style.display = on ? '' : 'none'; noise(); await wait(rnd(50, 110)); }
+  },
+
+  /* data corruption: a panel's readouts rot into garbage, then a checksum pass repairs them */
+  async corrupt(box, wait) {
+    const panel = pick(visiblePanels());
+    freeze(panel);
+    const cells = [...panel.querySelectorAll('*')].filter(el => !el.children.length && el.textContent.trim() && !el.closest('.tag'));
+    const orig = cells.map(el => el.textContent);
+    ev.cleanup.push(() => cells.forEach((el, i) => { el.textContent = orig[i]; }));
+    const say = faultTag(panel, 'CRC ERR');
+    const g = rain.glyphs, garble = (s, p) => Array.from(s, c => c !== ' ' && Math.random() < p ? pick(g) : c).join('');
+    for (let step = 1; step <= 10; step++) {               // rot, a little more each step
+      cells.forEach((el, i) => { if (Math.random() < .5) el.textContent = garble(orig[i], step / 10); });
+      await wait(110);
+    }
+    for (let i = 0; i < 8; i++) { cells.forEach((el, j) => { el.textContent = garble(orig[j], .9); }); await wait(90); }
+    say('REPAIRING');
+    for (const [i, el] of cells.entries()) {                // repair cell by cell
+      for (let k = 3; k >= 0; k--) { el.textContent = garble(orig[i], k / 4); await wait(30); }
+    }
+    say('CRC OK');
+    await wait(1400);
+  },
+
+  /* power dip: the whole HUD browns out and flickers, the rain stalls */
+  async brownout(box, wait) {
+    ev.cleanup.push(() => { stage.style.opacity = ''; rain.cv.style.opacity = ''; });
+    rain.speed = .25;
+    const t = toast('⚡ POWER FLUCTUATION', COLORS.yellow, wait);
+    for (const [o, ms] of [[.35, 90], [1, 60], [.55, 140], [.2, 70], [.9, 50], [.3, 260], [.75, 120], [.45, 180], [1, 80]]) {
+      stage.style.opacity = o; rain.cv.style.opacity = o * .25;
+      await wait(ms);
+    }
+    stage.style.opacity = ''; rain.cv.style.opacity = '';
+    await t.line(`> 12V RAIL DIP ${rnd(10.6, 11.4).toFixed(2)}V // ${(rnd(40, 180) | 0)}ms`, 'hot');
+    await t.line('> capacitor bank compensated // nominal', 'ok');
+    rain.speed = 1;
+    await wait(3000);
+  },
+
+  /* outside influence: someone knocks on the ports, the ICE turns them away */
+  async probe(box, wait) {
+    const net = $('p-net');
+    const say = faultTag(net, 'PROBE');
+    ev.override.ice = true; setIce('PROBED');
+    const t = toast('INBOUND PROBE // 侵入試行', COLORS.cyan, wait);
+    const corp = pick(['ARASAKA', 'MILITECH', 'KANG TAO', 'NETWATCH', 'BIOTECHNICA', 'VOODOO BOYS', 'ZETATECH']);
+    await t.line(`> ${testIp()}:${pick([4433, 6667, 31337, 8080, 2222])} → ${location.host || 'localhost'}`, 'dim');
+    const scan = await t.line('> scanning ports', 'dim');
+    for (let i = 0; i < 6; i++) { scan.textContent = '> scanning ports ' + hexBytes(i + 1).join(' '); await wait(220); }
+    await t.line(`> signature match: ${corp}`, 'hot');
+    await wait(900);
+    await t.line('> ICE: DEFLECTED // trace returned to sender', 'ok');
+    say('BLOCKED'); setIce('ONLINE');
+    await wait(3500);
+  },
+
+  /* alignment fault: a panel gets knocked out of its slot, then recalibrates back */
+  async drift(box, wait) {
+    const panel = pick(visiblePanels());
+    const move = displace(panel), say = faultTag(panel, 'ALIGN FAULT');
+    const dx = rnd(-34, 34), dy = rnd(-18, 18), rot = rnd(-1.4, 1.4);
+    const at = (k, j = 0) => `translate(${(dx * k + rnd(-j, j)).toFixed(1)}px, ${(dy * k + rnd(-j, j)).toFixed(1)}px) rotate(${(rot * k).toFixed(2)}deg)`;
+    for (const k of [.6, 1.15, .9, 1]) { move(at(k, 3)); await wait(50); }   // the knock, with a bounce
+    for (let t = 0, n = rnd(2500, 4000); t < n; t += 400) { move(at(1, Math.random() < .3 ? 2 : 0)); await wait(400); }
+    say('RECALIBRATING');
+    for (let k = 1; k >= 0; k -= .125) { move(at(k)); await wait(70); }
+    move(''); say('ALIGNED');
+    await wait(1200);
+  },
+};
+
+/* ============================================================
    Boot
    ============================================================ */
 let gCpu, gMem, gIo, gNet;
@@ -1314,7 +1523,9 @@ async function boot() {
   graphs = [gCpu, gMem, gIo, gNet];
   if (CONFIG.rain) rain.init(); else rain.cv.style.display = 'none';
   if (!CONFIG.crt) $('crt').style.display = 'none';
-  if (CONFIG.events.preview) ev.next = performance.now() + 2000; else scheduleEvent();
+  scheduleEvent('major'); scheduleEvent('minor');
+  if (MINOR[CONFIG.events.preview]) ev.nextMinor = performance.now() + 2000;
+  else if (CONFIG.events.preview) ev.next = performance.now() + 2000;
   buildClock();
   tick();
   scheduleGlitch();
