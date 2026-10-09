@@ -12,11 +12,11 @@ say() { printf '\033[1;36m==>\033[0m %s\n' "$*"; }
 plasma_js() { qdbus org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$1"; }
 
 # ---------------------------------------------------------------- wallpaper first, while the plugin still exists
-if [ -f "$SAVED" ]; then
+if [ -f "$SAVED" ] && python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$SAVED" 2>/dev/null; then
     say "Restoring previous wallpaper from $SAVED"
     PREV="$(cat "$SAVED")"
 else
-    say "No saved wallpaper found; falling back to the Image wallpaper plugin"
+    say "No readable saved wallpaper; falling back to the Image wallpaper plugin"
     PREV='[]'
 fi
 plasma_js "
@@ -27,6 +27,7 @@ plasma_js "
     desktops().forEach(function (d) {
         if (d.wallpaperPlugin !== '$PLUGIN_ID' && !byId[d.id]) return;   // untouched desktop
         var s = byId[d.id] || fallback;
+        if (s.plugin === '$PLUGIN_ID') s = { plugin: 'org.kde.image', image: '' };   // saved by an older install.sh
         d.wallpaperPlugin = s.plugin;
         if (s.image) {
             d.currentConfigGroup = ['Wallpaper', s.plugin, 'General'];

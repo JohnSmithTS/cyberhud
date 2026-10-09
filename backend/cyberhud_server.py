@@ -20,6 +20,7 @@ import re
 import shutil
 import socket
 import subprocess
+import sys
 import threading
 import time
 from collections import deque
@@ -335,7 +336,11 @@ def find_temp_inputs():
     """Locate the CPU package and NVMe temperature files under /sys/class/hwmon once."""
     found = {}
     base = "/sys/class/hwmon"
-    for h in sorted(os.listdir(base)):
+    try:
+        chips = sorted(os.listdir(base))
+    except OSError:     # no hwmon (some VMs/containers): temperatures just show "--"
+        return found
+    for h in chips:
         try:
             with open(f"{base}/{h}/name") as f:
                 chip = f.read().strip()
@@ -689,11 +694,16 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 def main():
+    # take the port first: if it's busy, fail fast instead of starting the collector's threads
+    try:
+        server = ThreadingHTTPServer((HOST, PORT), Handler)
+    except OSError as e:
+        print(f"cannot listen on {HOST}:{PORT}: {e}", flush=True)
+        sys.exit(1)
+    server.daemon_threads = True
     collector = Collector()
     Handler.collector = collector
     threading.Thread(target=collector.run, daemon=True).start()
-    server = ThreadingHTTPServer((HOST, PORT), Handler)
-    server.daemon_threads = True
     print(f"CyberHUD backend on http://{HOST}:{PORT}/ serving {WEB_DIR}", flush=True)
     server.serve_forever()
 

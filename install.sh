@@ -17,30 +17,45 @@ say()  { printf '\033[1;36m==>\033[0m %s\n' "$*"; }
 die()  { printf '\033[1;31mxx\033[0m %s\n' "$*" >&2; exit 1; }
 plasma_js() { qdbus org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$1"; }
 
+# the interpreter the service will run, so the check below tests the same one
+PY=/usr/bin/python3
+[ -x "$PY" ] || PY="$(command -v python3)" || die "python3 not found"
+
 # ---------------------------------------------------------------- checks
 say "Checking requirements"
-python3 -c 'import psutil' 2>/dev/null || die "python3-psutil missing: sudo apt install python3-psutil"
+"$PY" -c 'import psutil' 2>/dev/null || die "psutil missing for $PY: sudo apt install python3-psutil"
 [ -d /usr/lib/x86_64-linux-gnu/qt5/qml/QtWebEngine ] || die "QtWebEngine QML missing: sudo apt install qml-module-qtwebengine"
 command -v kpackagetool5 >/dev/null || die "kpackagetool5 not found (Plasma 5 required)"
 command -v qdbus >/dev/null || die "qdbus not found: sudo apt install qdbus-qt5"
 plasma_js 'print("ok")' >/dev/null 2>&1 || die "plasmashell is not reachable over D-Bus (is Plasma running?)"
 
 # ---------------------------------------------------------------- remember the current wallpaper
+# Written to a temp file and moved into place only once it is valid, so an interrupted or
+# failed run never leaves a broken save behind that later runs would keep.
+SAVED="$STATE_DIR/previous-wallpaper.json"
+valid_json() { "$PY" -c 'import json,sys; json.load(open(sys.argv[1]))' "$1" 2>/dev/null; }
 mkdir -p "$STATE_DIR"
-if [ -f "$STATE_DIR/previous-wallpaper.json" ]; then
-    say "Previous wallpaper already saved (keeping the original): $STATE_DIR/previous-wallpaper.json"
+rm -f "$SAVED.tmp"
+if [ -f "$SAVED" ] && valid_json "$SAVED"; then
+    say "Previous wallpaper already saved (keeping the original): $SAVED"
 else
+    [ -f "$SAVED" ] && say "Saved wallpaper settings are unreadable; saving them again"
     say "Saving current wallpaper settings"
-    plasma_js '
+    # a desktop already showing CyberHUD (state lost after an earlier install) is saved as
+    # the default Image wallpaper, so uninstall never "restores" the plugin it removes
+    plasma_js "
         var out = [];
         desktops().forEach(function (d) {
-            d.currentConfigGroup = ["Wallpaper", d.wallpaperPlugin, "General"];
-            out.push({ id: d.id, screen: d.screen, plugin: d.wallpaperPlugin, image: String(d.readConfig("Image", "")) });
+            var mine = d.wallpaperPlugin === '$PLUGIN_ID';
+            var plugin = mine ? 'org.kde.image' : d.wallpaperPlugin;
+            d.currentConfigGroup = ['Wallpaper', plugin, 'General'];
+            out.push({ id: d.id, screen: d.screen, plugin: plugin, image: String(d.readConfig('Image', '')) });
         });
-        print(JSON.stringify(out));' > "$STATE_DIR/previous-wallpaper.json"
-    cp -a "$APPLETSRC" "$STATE_DIR/plasma-appletsrc.backup"
-    python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$STATE_DIR/previous-wallpaper.json" \
-        || die "could not read the current wallpaper settings"
+        print(JSON.stringify(out));" > "$SAVED.tmp" || { rm -f "$SAVED.tmp"; die "could not read the current wallpaper settings"; }
+    valid_json "$SAVED.tmp" || { rm -f "$SAVED.tmp"; die "could not read the current wallpaper settings"; }
+    # keep the oldest full-config backup: it is the one from before CyberHUD was ever installed
+    [ -f "$STATE_DIR/plasma-appletsrc.backup" ] || cp -a "$APPLETSRC" "$STATE_DIR/plasma-appletsrc.backup"
+    mv "$SAVED.tmp" "$SAVED"
 fi
 
 # ---------------------------------------------------------------- files
@@ -53,13 +68,21 @@ rm -rf "$DEST/backend/__pycache__"
 # ---------------------------------------------------------------- service
 say "Installing systemd user service"
 mkdir -p "$UNIT_DIR"
+# drop any old enablement first: earlier versions were wanted by default.target
+systemctl --user disable cyberhud.service >/dev/null 2>&1 || true
+# Tied to the desktop session: starts once it is up (DISPLAY etc. known), stops at logout.
+# The start limit stops an endless restart loop if it can't start (e.g. the port is busy).
 cat > "$UNIT" <<EOF
 [Unit]
 Description=CyberHUD wallpaper stats backend
 Documentation=file://$DEST/README.md
+PartOf=graphical-session.target
+After=graphical-session.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
 
 [Service]
-ExecStart=/usr/bin/python3 $DEST/backend/cyberhud_server.py
+ExecStart="$PY" "$DEST/backend/cyberhud_server.py"
 Environment=CYBERHUD_PORT=$PORT
 Environment=PYTHONUNBUFFERED=1
 Restart=on-failure
@@ -69,7 +92,7 @@ CPUQuota=10%
 MemoryMax=200M
 
 [Install]
-WantedBy=default.target
+WantedBy=graphical-session.target
 EOF
 cp "$HERE/README.md" "$DEST/README.md" 2>/dev/null || true
 systemctl --user daemon-reload
@@ -92,11 +115,17 @@ else
 fi
 
 say "Setting CyberHUD as the wallpaper on all desktops"
+# keep a Dashboard URL the user has customized (?fps=12&rain=0 ...): only its port is
+# updated, and only for the local backend; an empty one gets the default
 plasma_js "
     desktops().forEach(function (d) {
+        d.currentConfigGroup = ['Wallpaper', '$PLUGIN_ID', 'General'];
+        var url = String(d.readConfig('Url', ''));
+        url = url ? url.replace(/^(https?:\/\/(?:127\.0\.0\.1|localhost)):\d+/, function (m, base) { return base + ':$PORT'; })
+                  : 'http://127.0.0.1:$PORT/';
         d.wallpaperPlugin = '$PLUGIN_ID';
         d.currentConfigGroup = ['Wallpaper', '$PLUGIN_ID', 'General'];
-        d.writeConfig('Url', 'http://127.0.0.1:$PORT/');
+        d.writeConfig('Url', url);
         d.reloadConfig();
     });" >/dev/null
 
