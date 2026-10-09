@@ -133,6 +133,63 @@ body.blink-off .blink { visibility: hidden; }
 .panel.crit::before { opacity: 1; background: var(--magenta); }
 body.blink-off .panel.crit::before { opacity: .15; }
 
+/* ---------------------------------------------------------------- random events */
+#event { position: absolute; inset: 0; z-index: 5; display: none; align-items: center; justify-content: center; pointer-events: none; }
+#event.on { display: flex; }
+#host.hacked { font-size: 58px; }
+
+/* terminal box shared by the ICE and Laughing Man events */
+.ev-box {
+  --ec: var(--magenta);
+  width: 1000px; box-sizing: border-box; padding: 26px 40px 30px;
+  background: rgba(5, 1, 10, .985); border: 2px solid var(--ec); box-shadow: 0 0 40px color-mix(in srgb, var(--ec) 45%, transparent);
+  display: flex; flex-direction: column; gap: 8px; font-size: 29px; letter-spacing: 2px; color: var(--bright);
+}
+.ev-title { font: 900 38px/1.15 'Orbitron', sans-serif; letter-spacing: 4px; color: var(--ec); margin-bottom: 8px; }
+.ev-line { white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+.ev-line.dim { color: var(--dim); }
+.ev-line.hot { color: var(--magenta); }
+.ev-line.ok { color: var(--cyan); }
+.ev-meter { display: flex; align-items: center; gap: 18px; font-size: 34px; }
+.ev-meter b { font-weight: normal; width: 90px; text-align: right; color: var(--ec); }
+.ev-meter .bar { flex: 1; height: 16px; --c: var(--ec); }
+
+/* Evangelion: NERV emergency band, then the MAGI vote */
+.nerv {
+  --o: #FF7A00;
+  width: 100%; padding: 28px 0 34px; background: rgba(0, 0, 0, .96);
+  border-top: 4px solid var(--o); border-bottom: 4px solid var(--o);
+  display: flex; flex-direction: column; align-items: center; gap: 20px;
+  font-family: 'Noto Serif CJK JP', 'Noto Serif', serif; color: var(--o);
+}
+.hexrow { display: flex; gap: 14px; }
+.hex {
+  width: 190px; height: 165px; background: var(--o); color: #000;
+  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
+  display: flex; align-items: center; justify-content: center; font: 900 22px/1 'Noto Serif', serif; letter-spacing: 0;
+}
+/* alternate hexes swap brightness on the shared half-second blink */
+body.blink-off .hex.alt, body:not(.blink-off) .hex:not(.alt) { opacity: .3; }
+.nerv-title { font-weight: 900; font-size: 84px; line-height: 1; letter-spacing: 10px; transform: scaleX(.82); }
+.nerv-sub { font-weight: 700; font-size: 32px; letter-spacing: 6px; }
+.magi { display: flex; gap: 34px; }
+.magi > div {
+  width: 330px; height: 150px; box-sizing: border-box; border: 3px solid var(--o);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  font-weight: 900; font-size: 28px; letter-spacing: 4px;
+}
+.magi b { font-size: 50px; letter-spacing: 8px; }
+.magi .yes { background: #10B6A0; color: #000; border-color: #10B6A0; }
+.magi .no { background: #E8202A; color: #000; border-color: #E8202A; }
+.nerv-res { font-weight: 900; font-size: 44px; letter-spacing: 8px; min-height: 52px; }
+
+/* Ghost in the Shell: Laughing Man homage */
+.lm { display: flex; align-items: center; gap: 48px; }
+.lm svg { width: 380px; height: 380px; flex: none; filter: drop-shadow(0 0 24px rgba(40, 120, 255, .65)); }
+.lm .spin { transform-origin: 100px 100px; animation: lm-spin 14s linear infinite; }
+@keyframes lm-spin { to { transform: rotate(-360deg); } }
+.lm .ev-box { --ec: #3D8BFF; width: 900px; }
+
 .hazard {
   height: 10px;
   background: repeating-linear-gradient(-45deg, var(--yellow) 0 11px, var(--bg) 11px 22px);
@@ -347,6 +404,8 @@ footer { display: flex; justify-content: space-between; font-size: 28px; letter-
     <div class="prompt">&gt; wake up, <span id="f-user">user</span>. the city never sleeps<span class="cursor blink">_</span></div>
     <div class="status">UPTIME <b id="uptime">--</b> // SYS.INTEGRITY <b id="integrity">--.-%</b> // ICE <b id="ice">ONLINE</b></div>
   </footer>
+
+  <div id="event"></div>
 </div>
 
 <div id="crt"></div>
@@ -382,6 +441,11 @@ const CONFIG = {
     exitSec: 10,                    // and everything must be fine this long to clear it
     glitchEverySec: [1, 2.5],       // hostname glitch interval while alerting
     force: params.get('alert') === '1',          // ?alert=1 previews it
+  },
+  events: {                         // cosmetic random events (ICE failure, Pattern Blue, Laughing Man)
+    everyMin: [120, 240],           // random gap between events, in minutes
+    retryMin: [5, 15],              // if one is due while locked/fullscreen/alerting, try again after this
+    preview: params.get('event'),   // ?event=ice|angel|laughing plays it 2 s after load
   },
 };
 
@@ -531,6 +595,8 @@ class Graph {
    ============================================================ */
 const rain = {
   cv: $('rain'),
+  speed: 1,         // events speed the rain up
+  tint: null,       // and recolor it (a color string) while they run
   glyphs: ('ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜｦﾝ' + 'アイウエオカキクケコサシスセソタチツテト' + '0123456789ABCDEF' + '◇◆□▲▼※#$%&@<>=+*').split(''),
   init() {
     const c = this.cv;
@@ -558,11 +624,11 @@ const rain = {
     ctx.fillRect(0, 0, cv.width, cv.height);
     const rows = cv.height / fs;
     for (const c of this.cols) {
-      c.y += c.v;
+      c.y += c.v * this.speed;
       const r = Math.floor(c.y);
       if (r !== c.row && r >= 0) {
         c.row = r;
-        ctx.fillStyle = Math.random() < .12 ? COLORS.bright : COLORS[c.color];
+        ctx.fillStyle = Math.random() < .12 ? COLORS.bright : this.tint || COLORS[c.color];
         ctx.fillText(this.glyphs[(Math.random() * this.glyphs.length) | 0], c.x, r * fs);
       }
       if (c.y > rows && Math.random() > .96) { c.y = -Math.random() * 20; c.row = -1; }
@@ -620,13 +686,14 @@ function tick() {
     const key = DAYS[d.getDay()] + date;
     if (cache.get('date') !== key) { cache.set('date', key); $('date').innerHTML = `<b>${DAYS[d.getDay()]}</b> // ${date} // NIGHT CITY TIME`; }
   }
+  eventTick();
   setTimeout(tick, 500 - d.getMilliseconds() % 500 + 5);
 }
 
 /* ============================================================
    Rendering stats
    ============================================================ */
-let built = false;
+let built = false, lastStats = null;
 function build(d) {
   const cores = $('cores');
   cores.innerHTML = d.cpu.per.map((_, i) =>
@@ -769,6 +836,179 @@ function renderMedia(m) {
   setBar('m-bar', pos != null && m.length ? pos / m.length * 100 : 0);
 }
 
+/* ============================================================
+   Random events: a short cosmetic show every few hours. Never while
+   the wallpaper can't be seen (locked, fullscreen app) or during a
+   real red alert, and either of those ends a running one on the spot.
+   ============================================================ */
+class Abort extends Error {}
+const ev = { running: null, next: Infinity, last: null, override: {} };
+const rnd = (a, b) => a + Math.random() * (b - a);
+const hexBytes = n => Array.from({ length: n }, () => ((Math.random() * 256) | 0).toString(16).toUpperCase().padStart(2, '0'));
+const eventOk = () => !locked && !document.hidden && !alertState.on;
+
+function setHost(name) { setText('host', name); $('host').dataset.text = name; }
+function setIce(text) {
+  setText('ice', text);
+  $('ice').style.color = text === 'ONLINE' ? COLORS.cyan : COLORS.magenta;
+}
+
+function scheduleEvent([a, b] = CONFIG.events.everyMin) {
+  ev.next = performance.now() + rnd(a, b) * 60000;
+}
+
+function eventTick() {      // called from tick(), twice a second
+  if (ev.running) { if (!eventOk()) endEvent(); return; }
+  if (!built || performance.now() < ev.next) return;
+  if (!eventOk()) { scheduleEvent(CONFIG.events.retryMin); return; }
+  const names = Object.keys(EVENTS).filter(n => n !== ev.last);
+  runEvent(EVENTS[CONFIG.events.preview] ? CONFIG.events.preview : names[(Math.random() * names.length) | 0]);
+}
+
+async function runEvent(name) {
+  const token = {};
+  ev.running = token; ev.last = name;
+  $('event').className = 'on';
+  // every pause goes through wait(), which bails out once the event has been ended
+  const wait = ms => new Promise(r => setTimeout(r, ms)).then(() => { if (ev.running !== token) throw new Abort(); });
+  try { await EVENTS[name]($('event'), wait); }
+  catch (e) { if (!(e instanceof Abort)) console.error('event', name, e); }
+  finally { if (ev.running === token) endEvent(); }
+}
+
+function endEvent() {
+  ev.running = null; ev.override = {};
+  rain.speed = 1; rain.tint = null;
+  $('event').className = ''; $('event').replaceChildren();
+  $('host').classList.remove('hacked');
+  if (lastStats) { setHost((lastStats.host || 'NODE').toUpperCase()); setIce(lastStats.ice ? 'ONLINE' : 'OFFLINE'); }
+  scheduleEvent();
+}
+
+/* a terminal-style box whose lines type themselves out */
+function term(parent, title, color, wait) {
+  const el = document.createElement('div'), t = document.createElement('div');
+  el.className = 'ev-box'; el.style.setProperty('--ec', color);
+  t.className = 'ev-title'; t.textContent = title;
+  el.append(t); parent.append(el);
+  return {
+    title(text, c) { t.textContent = text; if (c) el.style.setProperty('--ec', c); },
+    async line(text, cls = '') {
+      const l = document.createElement('div');
+      l.className = 'ev-line ' + cls; el.append(l);
+      for (let i = 3; i < text.length + 3; i += 3) { l.textContent = text.slice(0, i); await wait(30); }
+      return l;
+    },
+    meter(label) {
+      const m = document.createElement('div');
+      m.className = 'ev-meter';
+      m.innerHTML = '<label></label><div class="bar"><s></s></div><b></b>';
+      m.firstChild.textContent = label; el.append(m);
+      return v => { setBar(m.querySelector('.bar'), v); m.querySelector('b').textContent = Math.round(v) + '%'; };
+    },
+  };
+}
+
+async function scrambleHost(target, wait) {
+  const g = rain.glyphs;
+  for (let i = 0; i <= 20; i++) {
+    const keep = Math.floor(target.length * i / 20);
+    setHost(target.slice(0, keep) + Array.from(target.slice(keep), c => c === ' ' ? ' ' : g[(Math.random() * g.length) | 0]).join(''));
+    await wait(60);
+  }
+}
+
+/* an original take on the Laughing Man mark: capped smiling face, spinning text ring */
+const LAUGHING_MAN_SVG = `<svg viewBox="0 0 200 200">
+  <defs><path id="lm-ring" d="M100,100 m-81,0 a81,81 0 1,1 162,0 a81,81 0 1,1 -162,0"/></defs>
+  <circle cx="100" cy="100" r="97" fill="#E8F2FF"/>
+  <g class="spin"><text font-family="Orbitron, sans-serif" font-weight="900" font-size="12" fill="#1D4FC4">
+    <textPath href="#lm-ring" textLength="505" lengthAdjust="spacingAndGlyphs">STAND ALONE COMPLEX // SECTION 9 // GHOST HACK //</textPath></text></g>
+  <circle cx="100" cy="100" r="66" fill="#1D4FC4"/>
+  <path d="M38,94 A62,62 0 0 1 162,94 Z" fill="#0B2A78"/>
+  <path d="M118,86 L198,86 L192,99 L118,99 Z" fill="#0B2A78"/>
+  <circle cx="80" cy="113" r="7" fill="#E8F2FF"/><circle cx="120" cy="113" r="7" fill="#E8F2FF"/>
+  <path d="M68,130 Q100,162 132,130" fill="none" stroke="#E8F2FF" stroke-width="9" stroke-linecap="round"/>
+</svg>`;
+
+const EVENTS = {
+  /* Cyberpunk: the ICE gives way to a netrunner, then countermeasures kick in */
+  async ice(box, wait) {
+    const t = term(box, '⚠ WARNING // ICE INTEGRITY FAILING', COLORS.magenta, wait);
+    ev.override.ice = true; setIce('FAILING');
+    await t.line(`> intrusion on ${location.host || 'localhost'} // origin UNKNOWN`, 'dim');
+    await wait(1500);
+    const meter = t.meter('ICE');
+    rain.speed = 2.5; rain.tint = COLORS.magenta;
+    for (let v = 100; v > 9; v -= rnd(3, 11)) { meter(v); await wait(320); }
+    meter(4); setIce('BREACHED');
+    t.title('⚠ ICE BREACHED', COLORS.magenta);
+    await wait(1200);
+    const trace = await t.line('NETRUNNER DETECTED // TRACING', 'hot');
+    for (let i = 1; i <= 6; i++) { trace.textContent = `NETRUNNER DETECTED // TRACING ${hexBytes(i).join(':')}${i < 6 ? ' ...' : ''}`; await wait(450); }
+    await t.line('> deploying black ICE countermeasures', 'dim');
+    await wait(1000);
+    rain.tint = COLORS.cyan;
+    for (let v = 4; v < 100; v += rnd(6, 14)) { meter(v); await wait(220); }
+    meter(100); setIce('ONLINE'); rain.speed = 1.4;
+    t.title('ICE RESTORED // INTRUDER FLATLINED', COLORS.cyan);
+    await t.line('> connection severed. stay frosty, choom.', 'ok');
+    await wait(5000);
+  },
+
+  /* Evangelion: an Angel is detected and the MAGI vote on the response */
+  async angel(box, wait) {
+    const n = document.createElement('div');
+    n.className = 'nerv';
+    n.innerHTML = `<div class="hexrow">${Array.from({ length: 7 }, (_, i) => `<div class="hex${i % 2 ? ' alt' : ''}">EMERGENCY</div>`).join('')}</div>
+      <div class="nerv-title">PATTERN BLUE</div><div class="nerv-sub">使徒、接近中 // ANGEL CONFIRMED</div><div class="nerv-res"></div>`;
+    box.append(n);
+    rain.tint = '#FF7A00'; rain.speed = 1.8;
+    await wait(8000);
+    n.querySelector('.hexrow').outerHTML = `<div class="magi">${['MELCHIOR • 1', 'BALTHASAR • 2', 'CASPER • 3']
+      .map(x => `<div><span>${x}</span><b class="blink">審議中</b></div>`).join('')}</div>`;
+    n.querySelector('.nerv-title').textContent = 'MAGI SYSTEM';
+    n.querySelector('.nerv-sub').textContent = '迎撃作戦 // INTERCEPT PROPOSAL UNDER DELIBERATION';
+    await wait(2500);
+    let yes = 0;
+    for (const m of n.querySelectorAll('.magi > div')) {
+      const ok = Math.random() < .65;
+      yes += ok;
+      m.className = ok ? 'yes' : 'no';
+      const b = m.querySelector('b');
+      b.classList.remove('blink'); b.textContent = ok ? '承認' : '否決';
+      await wait(rnd(1500, 2600));
+    }
+    n.querySelector('.nerv-res').textContent = yes >= 2 ? `承認 ${yes}-${3 - yes} // EVA-01, LAUNCH` : `否決 ${yes}-${3 - yes} // OPERATION DENIED`;
+    await wait(7000);
+  },
+
+  /* Ghost in the Shell: SAC: the Laughing Man hacks the feed */
+  async laughing(box, wait) {
+    ev.override.host = true;
+    $('host').classList.add('hacked');
+    await scrambleHost('THE LAUGHING MAN', wait);
+    const wrap = document.createElement('div');
+    wrap.className = 'lm'; wrap.innerHTML = LAUGHING_MAN_SVG;
+    box.append(wrap);
+    rain.tint = '#3D8BFF';
+    const t = term(wrap, 'GHOST HACK DETECTED', '#3D8BFF', wait);
+    await wait(800);
+    await t.line('> optical feeds overwritten // all cameras', 'dim');
+    await wait(1200);
+    await t.line('> cyberbrain firewall: BYPASSED', 'hot');
+    await wait(1500);
+    const tr = await t.line('SECTION 9 // TRACE ACTIVE', 'ok');
+    for (let i = 1; i <= 8; i++) { tr.textContent = 'SECTION 9 // TRACE ACTIVE ' + '▮'.repeat(i); await wait(500); }
+    await t.line('TRACE LOST // STAND ALONE COMPLEX', 'hot');
+    await wait(1500);
+    await t.line('"the net is vast and infinite."', 'dim');
+    await wait(5000);
+    $('host').classList.remove('hacked');
+    await scrambleHost(((lastStats && lastStats.host) || 'NODE').toUpperCase(), wait);
+  },
+};
+
 function fmtUptime(sec) {
   const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60);
   return (d ? d + 'd ' : '') + pad(h) + ':' + pad(m);
@@ -778,8 +1018,8 @@ function render(d) {
   if (!built) build(d);
   updateAlert(d);       // first, so everything below draws in the right palette
   renderMedia(d.media);
-  const host = (d.host || 'NODE').toUpperCase();
-  setText('host', host); $('host').dataset.text = host;
+  lastStats = d;
+  if (!ev.override.host) setHost((d.host || 'NODE').toUpperCase());
   setText('node', `${d.user}@${d.host.toLowerCase()}`);
   setText('f-user', d.user);
 
@@ -843,8 +1083,7 @@ function render(d) {
   const ie = $('integrity');
   setText(ie, integ.toFixed(1) + '%');
   ie.style.color = integ >= 90 ? COLORS.cyan : integ >= 75 ? COLORS.yellow : COLORS.magenta;
-  setText('ice', d.ice ? 'ONLINE' : 'OFFLINE');
-  $('ice').style.color = d.ice ? COLORS.cyan : COLORS.magenta;
+  if (!ev.override.ice) setIce(d.ice ? 'ONLINE' : 'OFFLINE');
 
   // graphs
   gCpu.push([d.cpu.total]);
@@ -917,7 +1156,7 @@ async function poll() {
       if (d.page !== pageVersion) { location.reload(); return; }
     }
     setLink(true);
-    locked = !!d.locked;
+    locked = !!d.locked || !!d.fullscreen;   // the wallpaper can't be seen either way: stop drawing
     if (locked) next = CONFIG.lockedPollMs;
     else pending = d;   // applied on the next tick
   } catch (e) {
@@ -956,6 +1195,7 @@ async function boot() {
   graphs = [gCpu, gMem, gIo, gNet];
   if (CONFIG.rain) rain.init(); else rain.cv.style.display = 'none';
   if (!CONFIG.crt) $('crt').style.display = 'none';
+  if (CONFIG.events.preview) ev.next = performance.now() + 2000; else scheduleEvent();
   tick();
   scheduleGlitch();
 

@@ -17,6 +17,7 @@ import getpass
 import json
 import os
 import re
+import shutil
 import socket
 import subprocess
 import threading
@@ -35,6 +36,7 @@ TICK = 1.0              # seconds between samples
 PROC_EVERY = 3          # ticks between process scans (they are the costliest part)
 DISK_EVERY = 10         # seconds between filesystem usage checks (statvfs on a NAS is a network call)
 MEDIA_EVERY = 1.0       # seconds between media player polls
+FULLSCREEN_EVERY = 2.0  # seconds between fullscreen-window checks
 HISTORY_LEN = 180       # samples kept for /api/history
 
 LOCAL_FS = {"ext2", "ext3", "ext4", "xfs", "btrfs", "f2fs", "zfs", "ntfs", "ntfs3", "fuseblk", "exfat"}
@@ -134,6 +136,36 @@ class LockWatcher:
             except OSError:
                 pass
             time.sleep(10)  # monitor died (e.g. bus restart); reconnect
+
+
+# ---------------------------------------------------------------- fullscreen
+
+class FullscreenWatcher:
+    """True while the focused window is fullscreen (a game, a fullscreen video). The
+    wallpaper is hidden then, so the page stops drawing, the same as when locked."""
+
+    def __init__(self):
+        self.active = False
+        if os.environ.get("DISPLAY") and shutil.which("xprop"):
+            threading.Thread(target=self._run, daemon=True).start()
+
+    @staticmethod
+    def _xprop(*args):
+        return subprocess.run(["xprop", *args], capture_output=True, text=True, timeout=2).stdout
+
+    def _check(self):
+        m = re.search(r"window id # (0x[0-9a-f]+)", self._xprop("-root", "_NET_ACTIVE_WINDOW"))
+        if not m or int(m.group(1), 16) == 0:
+            return False
+        return "_NET_WM_STATE_FULLSCREEN" in self._xprop("-id", m.group(1), "_NET_WM_STATE")
+
+    def _run(self):
+        while True:
+            try:
+                self.active = self._check()
+            except (OSError, subprocess.SubprocessError):
+                self.active = False
+            time.sleep(FULLSCREEN_EVERY)
 
 
 # ---------------------------------------------------------------- media (MPRIS)
@@ -322,6 +354,7 @@ class Collector:
         self.history = deque(maxlen=HISTORY_LEN)
         self.locker = LockWatcher()
         self.media = MediaWatcher(self.locker)
+        self.fullscreen = FullscreenWatcher()
         try:    # open pages reload themselves when this changes (i.e. after a reinstall)
             self.page_version = int(os.path.getmtime(os.path.join(WEB_DIR, "index.html")))
         except OSError:
@@ -530,6 +563,7 @@ class Collector:
             "user": self.user,
             "uptime": time.time() - psutil.boot_time(),
             "locked": self.locker.locked,
+            "fullscreen": self.fullscreen.active,
             "ice": apparmor_enabled(),
             "cpu": {
                 "model": self.model, "cores": self.cores, "threads": self.threads,

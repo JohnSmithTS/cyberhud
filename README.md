@@ -95,6 +95,21 @@ player wins over a paused one, and the one already shown is kept while it stays 
 The section is hidden when nothing is playing or paused. It needs PyGObject
 (`python3-gi`, preinstalled on KDE desktops); without it the section just stays hidden.
 
+## Random events
+
+Every 2–4 hours (random) a short cosmetic show plays for about 25 seconds, then everything
+goes back to normal:
+
+| Event | Preview | What happens |
+|---|---|---|
+| ICE failure (Cyberpunk) | `?event=ice` | ICE integrity drains, a netrunner trace runs, countermeasures restore it |
+| Pattern Blue (Evangelion) | `?event=angel` | NERV hex EMERGENCY band, then the three MAGI vote on the response |
+| The Laughing Man (Ghost in the Shell: SAC) | `?event=laughing` | the hostname gets hacked, the logo spins, Section 9 loses the trace |
+
+Events never start while the screen is locked, a fullscreen window is focused or a real red
+alert is up, and any of those ends a running event at once. They look nothing like the red
+alert, so a real problem is never mistaken for a show. Timing is in `CONFIG.events`.
+
 ## Preview without installing
 
 Open `web/index.html?mock=1` in a browser to see it with fake data (add `&alert=1` for red alert), or
@@ -129,11 +144,13 @@ Configure Desktop and Wallpaper > CyberHUD > Dashboard URL), for example
 | `crt=0` | no scanline/vignette overlay |
 | `bottom=N` | space kept clear for the Plasma panel, in 1080p pixels (default 58) |
 | `alert=1` | force red alert on, to preview it |
+| `event=NAME` | play an event 2 s after load: `ice`, `angel` or `laughing` |
 
 ## Notes
 
 - Animations run at 20 fps and stop while the screen is locked (the backend listens for
-  `org.freedesktop.ScreenSaver.ActiveChanged`) or the page is hidden.
+  `org.freedesktop.ScreenSaver.ActiveChanged`), while the focused window is fullscreen (a game
+  or video hides the wallpaper anyway; checked with `xprop` every 2 s), or the page is hidden.
 - Plasma creates one wallpaper per screen, so every monitor gets its own copy of the
   dashboard, all sharing the same backend.
 - Disk usage is refreshed every 10 s on its own thread, so a NAS that stops responding
