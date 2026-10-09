@@ -21,6 +21,16 @@
   --scanlines: .22;            /* darkness of the CRT lines, 0 to disable */
   --jp: 'Noto Sans CJK JP', 'Noto Sans JP', 'Droid Sans Fallback', sans-serif;
 }
+/* red alert palette: swapped in while an alert is active (see CONFIG.alert) */
+:root.alert {
+  --bg: #0a0103;
+  --yellow: #FF3B30;
+  --cyan: #FF8A7A;
+  --magenta: #FF0044;
+  --dim: #8a3a44;
+  --bright: #FFE8E6;
+  --panel: rgba(28, 2, 8, .8);
+}
 
 @font-face { font-family: 'Orbitron'; src: url(fonts/Orbitron-VF.ttf) format('truetype'); font-weight: 400 900; font-display: block; }
 @font-face { font-family: 'VT323'; src: url(fonts/VT323-Regular.ttf) format('truetype'); font-display: block; }
@@ -85,6 +95,43 @@ body.blink-off .blink { visibility: hidden; }
 }
 #date { margin-top: 12px; font-size: 27px; letter-spacing: 3px; color: var(--dim); }
 #date b { color: var(--yellow); font-weight: normal; }
+
+/* ---------------------------------------------------------------- now playing */
+#media { --c: var(--cyan); flex: 1 1 0; min-width: 0; max-width: 740px; margin: 0 48px; display: flex; flex-direction: column; gap: 3px; }
+#media.off { visibility: hidden; }
+.mhead { display: flex; align-items: center; gap: 16px; font-size: 22px; letter-spacing: 2px; color: var(--dim); white-space: nowrap; }
+.mtag {
+  height: 22px; padding: 0 22px 0 14px; background: var(--c); color: var(--bg);
+  font: 900 14px/22px 'Orbitron', sans-serif; letter-spacing: 3px;
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 12px) 100%, 0 100%, 0 10px);
+}
+.mtag i { font: 700 13px/22px var(--jp); font-style: normal; margin-left: 4px; }
+#m-state { color: var(--c); }
+#m-state.paused { color: var(--yellow); }
+#m-player { margin-left: auto; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; }
+#m-title {
+  font: 700 30px/1.1 'Orbitron', var(--jp), sans-serif; letter-spacing: 2px; color: var(--bright);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 0 10px rgba(232, 249, 255, .25);
+}
+#m-artist { font-size: 25px; letter-spacing: 2px; color: var(--magenta); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; }
+.mpos { display: flex; align-items: center; gap: 12px; font-size: 22px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.mpos .bar { flex: 1; }
+
+/* ---------------------------------------------------------------- red alert */
+#hazard-row { position: relative; }
+#alert-banner {
+  display: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2;
+  height: 36px; padding: 0 44px; box-sizing: border-box; max-width: 90%;
+  background: var(--bg); color: var(--bright); border: 2px solid var(--magenta);
+  font: 900 19px/32px 'Orbitron', sans-serif; letter-spacing: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  box-shadow: 0 0 18px rgba(255, 0, 68, .55);
+}
+#alert-banner b { color: var(--magenta); }
+:root.alert #alert-banner { display: block; }
+:root.alert #clock { text-shadow: 0 0 14px rgba(255, 0, 68, .5), 2px 0 var(--yellow); }
+/* the panel(s) causing the alert flash their border on the shared half-second blink */
+.panel.crit::before { opacity: 1; background: var(--magenta); }
+body.blink-off .panel.crit::before { opacity: .15; }
 
 .hazard {
   height: 10px;
@@ -214,13 +261,19 @@ footer { display: flex; justify-content: space-between; font-size: 28px; letter-
       <h1 id="host" data-text="NIGHT-CITY">NIGHT-CITY</h1>
       <div class="node">NODE://<b id="node">user@night-city</b><span class="sq">■</span>NETRUNNER LINK <span id="link" class="blink">ACTIVE</span></div>
     </div>
+    <div id="media" class="off">
+      <div class="mhead"><span class="mtag">AUDIO<i>// 音響</i></span><span id="m-state"></span><span id="m-player"></span></div>
+      <div id="m-title"></div>
+      <div id="m-artist"></div>
+      <div class="mpos"><span id="m-pos">0:00</span><div class="bar thin" id="m-bar"><s></s></div><span id="m-len">0:00</span></div>
+    </div>
     <div class="clockbox">
       <div id="clock">00:00:00</div>
       <div id="date"><b>---</b> // 0000.00.00 // NIGHT CITY TIME</div>
     </div>
   </header>
 
-  <div class="hazard"></div>
+  <div id="hazard-row"><div class="hazard"></div><div id="alert-banner"></div></div>
 
   <section class="panel yellow" id="p-cpu">
     <div class="tag">CPU<i>// 演算</i></div>
@@ -319,6 +372,17 @@ const CONFIG = {
   crt: params.get('crt') !== '0',                // scanline + vignette overlay
   reserveBottom: Number(params.get('bottom') ?? 58),  // keep clear for the Plasma panel (44px + margin)
   mock: params.has('mock'),
+  alert: {                          // red alert: limits, and how long they must hold
+    cpuTemp: 85,                    // °C
+    gpuTemp: 83,                    // °C
+    memPct: 92,                     // % of RAM in use
+    diskPct: 95,                    // % full, any disk
+    netDown: true,                  // a network share (NAS) stops responding
+    enterSec: 3,                    // a problem must last this long to raise the alert
+    exitSec: 10,                    // and everything must be fine this long to clear it
+    glitchEverySec: [1, 2.5],       // hostname glitch interval while alerting
+    force: params.get('alert') === '1',          // ?alert=1 previews it
+  },
 };
 
 const $ = id => document.getElementById(id);
@@ -484,7 +548,7 @@ const rain = {
       if (Math.random() > CONFIG.rainDensity) continue;
       this.cols.push({
         x: i * this.fs, y: -Math.random() * c.height / this.fs, row: -1,
-        v: .25 + Math.random() * .55, color: COLORS[palette[(Math.random() * palette.length) | 0]],
+        v: .25 + Math.random() * .55, color: palette[(Math.random() * palette.length) | 0],   // looked up per glyph, so recoloring is instant
       });
     }
   },
@@ -498,7 +562,7 @@ const rain = {
       const r = Math.floor(c.y);
       if (r !== c.row && r >= 0) {
         c.row = r;
-        ctx.fillStyle = Math.random() < .12 ? COLORS.bright : c.color;
+        ctx.fillStyle = Math.random() < .12 ? COLORS.bright : COLORS[c.color];
         ctx.fillText(this.glyphs[(Math.random() * this.glyphs.length) | 0], c.x, r * fs);
       }
       if (c.y > rows && Math.random() > .96) { c.y = -Math.random() * 20; c.row = -1; }
@@ -526,7 +590,7 @@ const shouldAnimate = () => !locked && !document.hidden;
 
 /* hostname glitch: a short CSS animation triggered from JS, so it costs nothing in between */
 function scheduleGlitch() {
-  const [a, b] = CONFIG.glitchEverySec;
+  const [a, b] = alertState.on ? CONFIG.alert.glitchEverySec : CONFIG.glitchEverySec;
   setTimeout(() => {
     if (shouldAnimate()) {
       const h = $('host');
@@ -626,6 +690,85 @@ function integrity(d) {
   return Math.max(0, Math.min(99.9, s));
 }
 
+/* ============================================================
+   Red alert: raised when a limit in CONFIG.alert holds for enterSec,
+   cleared after exitSec of all-clear. The whole palette turns red by
+   swapping the CSS color variables; canvases re-read them.
+   ============================================================ */
+const alertState = { on: false, since: null, clearSince: null, key: null };
+
+function alertProblems(d) {
+  const A = CONFIG.alert, out = [];
+  if (d.cpu.temp != null && d.cpu.temp >= A.cpuTemp) out.push(['p-cpu', `CPU CORE ${d.cpu.temp.toFixed(0)}°C`]);
+  if (d.gpu && d.gpu.temp != null && d.gpu.temp >= A.gpuTemp) out.push(['p-gpu', `GPU ${d.gpu.temp}°C`]);
+  if (d.mem.pct >= A.memPct) out.push(['p-mem', `MEMORY ${d.mem.pct.toFixed(0)}%`]);
+  for (const x of d.disks) {
+    const name = x.mount === '/' ? 'ROOT' : x.net ? 'NAS' : x.mount;
+    if (!x.ok) { if (x.net ? A.netDown : true) out.push(['p-data', `${name} LINK DOWN`]); }
+    else if (x.pct >= A.diskPct) out.push(['p-data', `${name} ${x.pct.toFixed(0)}% FULL`]);
+  }
+  if (A.force && !out.length) out.push(['p-cpu', 'SIMULATED BREACH']);
+  return out;
+}
+
+function updateAlert(d) {
+  const A = CONFIG.alert, s = alertState, now = performance.now() / 1000;
+  const probs = alertProblems(d);
+  if (probs.length) {
+    s.clearSince = null;
+    s.since ??= now;
+    if (A.force || now - s.since >= A.enterSec) s.on = true;
+  } else {
+    s.since = null;
+    if (s.on) { s.clearSince ??= now; if (now - s.clearSince >= A.exitSec) s.on = false; }
+  }
+
+  const root = document.documentElement;
+  if (root.classList.contains('alert') !== s.on) {
+    root.classList.toggle('alert', s.on);
+    loadColors();   // graphs and rain pick the new palette up on their next draw
+  }
+  const crit = new Set(s.on ? probs.map(p => p[0]) : []);
+  for (const el of document.querySelectorAll('.panel[id]')) el.classList.toggle('crit', crit.has(el.id));
+
+  const text = !s.on ? '' : probs.length ? probs.map(p => p[1]).join(' // ') : 'CONDITION CLEARING';
+  if (s.key !== text) {
+    s.key = text;
+    const b = document.createElement('b');
+    b.className = 'blink'; b.textContent = '⚠ RED ALERT';
+    $('alert-banner').replaceChildren(b, ' // ' + text);
+  }
+}
+
+/* ============================================================
+   Now playing (MPRIS, via the backend)
+   ============================================================ */
+function fmtTime(sec) {
+  sec = Math.max(0, Math.floor(sec));
+  const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+  return h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+}
+
+function renderMedia(m) {
+  $('media').classList.toggle('off', !m);
+  if (!m) return;
+  const playing = m.status === 'Playing';
+  const st = $('m-state');
+  setText(st, playing ? '▶ PLAYING' : '❚❚ PAUSED');
+  st.classList.toggle('paused', !playing);
+  st.classList.toggle('blink', !playing);
+  setText('m-player', m.player);
+  setText('m-title', m.title);
+  setText('m-artist', [m.artist, m.album].filter(Boolean).join(' // ') || '--');
+  // the backend reports where playback was at time `at`; carry it forward to now
+  let pos = m.position;
+  if (pos != null && playing) pos += (Date.now() / 1000 - m.at) * (m.rate || 1);
+  if (pos != null && m.length) pos = Math.min(pos, m.length);
+  setText('m-pos', pos != null ? fmtTime(pos) : '--:--');
+  setText('m-len', m.length ? fmtTime(m.length) : '--:--');
+  setBar('m-bar', pos != null && m.length ? pos / m.length * 100 : 0);
+}
+
 function fmtUptime(sec) {
   const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60);
   return (d ? d + 'd ' : '') + pad(h) + ':' + pad(m);
@@ -633,6 +776,8 @@ function fmtUptime(sec) {
 
 function render(d) {
   if (!built) build(d);
+  updateAlert(d);       // first, so everything below draws in the right palette
+  renderMedia(d.media);
   const host = (d.host || 'NODE').toUpperCase();
   setText('host', host); $('host').dataset.text = host;
   setText('node', `${d.user}@${d.host.toLowerCase()}`);
@@ -748,6 +893,8 @@ const mock = {
         mem: [{ name: 'chrome', pid: 801479, rss: 1.9e9 }, { name: 'plasmashell', pid: 691291, rss: 6.1e8 }, { name: 'Discord', pid: 18348, rss: 5.4e8 },
               { name: 'qbittorrent', pid: 4410, rss: 4.1e8 }, { name: 'dockerd', pid: 1502, rss: 1.2e8 }],
       },
+      media: { player: 'Spotify', status: 'Playing', title: 'Blade Runner Blues', artist: 'Vangelis', album: 'Blade Runner',
+               length: 298, position: (102 + this.t) % 298, rate: 1, at: Date.now() / 1000 },
     };
   },
 };

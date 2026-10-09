@@ -69,9 +69,35 @@ in "1080p pixels".
 Behaviour knobs (fps, rain density, graph length, glitch timing) are in the `CONFIG`
 object at the top of the `<script>`.
 
+## Red alert
+
+When something goes wrong the whole HUD turns red, a blinking banner over the hazard
+stripe names the problem, the panel at fault flashes its border and the hostname glitches
+every 1–2 s. It triggers on:
+
+| Condition | Default |
+|---|---|
+| CPU temperature | ≥ 85 °C |
+| GPU temperature | ≥ 83 °C |
+| RAM in use | ≥ 92% |
+| any disk | ≥ 95% full |
+| a disk or NAS share | stops responding (`LINK DOWN`) |
+
+A problem must last 3 s to raise the alert, and everything must be fine for 10 s to clear
+it, so a brief spike doesn't flicker. All of this is in `CONFIG.alert` at the top of the
+`<script>`. The red palette is the `:root.alert` block under the normal colors.
+
+## Now playing
+
+The middle of the header shows the track from any MPRIS media player (Spotify, VLC,
+Firefox, Chrome, ...): title, artist // album, play state and a progress bar. A playing
+player wins over a paused one, and the one already shown is kept while it stays active.
+The section is hidden when nothing is playing or paused. It needs PyGObject
+(`python3-gi`, preinstalled on KDE desktops); without it the section just stays hidden.
+
 ## Preview without installing
 
-Open `web/index.html?mock=1` in a browser to see it with fake data, or
+Open `web/index.html?mock=1` in a browser to see it with fake data (add `&alert=1` for red alert), or
 `http://127.0.0.1:47800/` for live data.
 
 ## Performance
@@ -102,6 +128,7 @@ Configure Desktop and Wallpaper > CyberHUD > Dashboard URL), for example
 | `smooth=1` | smooth-scrolling graphs at `fps` (prettier, roughly +7% CPU) |
 | `crt=0` | no scanline/vignette overlay |
 | `bottom=N` | space kept clear for the Plasma panel, in 1080p pixels (default 58) |
+| `alert=1` | force red alert on, to preview it |
 
 ## Notes
 

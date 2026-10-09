@@ -34,6 +34,7 @@ WEB_DIR = os.path.realpath(os.environ.get(
 TICK = 1.0              # seconds between samples
 PROC_EVERY = 3          # ticks between process scans (they are the costliest part)
 DISK_EVERY = 10         # seconds between filesystem usage checks (statvfs on a NAS is a network call)
+MEDIA_EVERY = 1.0       # seconds between media player polls
 HISTORY_LEN = 180       # samples kept for /api/history
 
 LOCAL_FS = {"ext2", "ext3", "ext4", "xfs", "btrfs", "f2fs", "zfs", "ntfs", "ntfs3", "fuseblk", "exfat"}
@@ -135,6 +136,106 @@ class LockWatcher:
             time.sleep(10)  # monitor died (e.g. bus restart); reconnect
 
 
+# ---------------------------------------------------------------- media (MPRIS)
+
+MPRIS_PREFIX = "org.mpris.MediaPlayer2."
+MPRIS_PATH = "/org/mpris/MediaPlayer2"
+
+
+class MediaWatcher:
+    """Now-playing info from MPRIS media players (Spotify, VLC, browsers, ...) on the
+    session bus. Polled on its own thread with short call timeouts, so a player that
+    stops answering can't stall the stats."""
+
+    def __init__(self, locker):
+        self.info = None
+        self.locker = locker
+        self.current = None     # bus name being shown; kept while it stays active
+        self.idents = {}        # bus name -> player Identity ("Spotify", "Mozilla Firefox", ...)
+        try:
+            from gi.repository import Gio, GLib
+        except ImportError:
+            print("media: PyGObject not available, now playing disabled", flush=True)
+            return
+        self.Gio, self.GLib = Gio, GLib
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def _call(self, dest, path, iface, method, args=None):
+        return self.bus.call_sync(dest, path, iface, method, args, None,
+                                  self.Gio.DBusCallFlags.NONE, 500, None).unpack()[0]
+
+    def _props(self, name, iface, prop=None):
+        V = self.GLib.Variant
+        if prop:
+            return self._call(name, MPRIS_PATH, "org.freedesktop.DBus.Properties", "Get", V("(ss)", (iface, prop)))
+        return self._call(name, MPRIS_PATH, "org.freedesktop.DBus.Properties", "GetAll", V("(s)", (iface,)))
+
+    def _players(self):
+        names = self._call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "ListNames")
+        found, idents = {}, {}
+        for name in names:
+            if not name.startswith(MPRIS_PREFIX):
+                continue
+            try:
+                found[name] = self._props(name, "org.mpris.MediaPlayer2.Player")
+            except self.GLib.Error:
+                continue
+            idents[name] = self.idents.get(name)
+            if idents[name] is None:
+                try:
+                    idents[name] = self._props(name, "org.mpris.MediaPlayer2", "Identity")
+                except self.GLib.Error:
+                    idents[name] = name[len(MPRIS_PREFIX):].split(".")[0]
+        self.idents = idents
+        return found
+
+    def _pick(self, players):
+        """A playing player beats a paused one; the one already shown wins ties, so
+        two open players don't make the display flip back and forth."""
+        titled = [n for n, p in players.items() if p.get("Metadata", {}).get("xesam:title")]
+        for want in ("Playing", "Paused"):
+            if self.current in titled and players[self.current].get("PlaybackStatus") == want:
+                return self.current
+            for n in titled:
+                if players[n].get("PlaybackStatus") == want:
+                    return n
+        return None
+
+    def _info(self, name, p):
+        md = p.get("Metadata", {})
+        artist = md.get("xesam:artist") or []
+        if isinstance(artist, str):
+            artist = [artist]
+        length = md.get("mpris:length")
+        pos = p.get("Position")
+        return {
+            "player": self.idents.get(name) or "",
+            "status": p.get("PlaybackStatus"),
+            "title": md.get("xesam:title", ""),
+            "artist": ", ".join(artist),
+            "album": md.get("xesam:album", ""),
+            "length": length / 1e6 if isinstance(length, int) and length > 0 else None,   # s
+            "position": pos / 1e6 if isinstance(pos, int) and pos >= 0 else None,         # s, at `at`
+            "rate": p.get("Rate", 1.0),
+            "at": time.time(),
+        }
+
+    def _run(self):
+        while True:
+            try:
+                self.bus = self.Gio.bus_get_sync(self.Gio.BusType.SESSION, None)
+                while True:
+                    if not self.locker.locked:
+                        players = self._players()
+                        self.current = self._pick(players)
+                        self.info = self._info(self.current, players[self.current]) if self.current else None
+                    time.sleep(MEDIA_EVERY)
+            except Exception as e:  # bus went away; reconnect
+                print(f"media watcher failed: {e!r}", flush=True)
+                self.info = None
+            time.sleep(10)
+
+
 # ---------------------------------------------------------------- collector
 
 def default_iface():
@@ -220,6 +321,7 @@ class Collector:
         self.snapshot = b"{}"
         self.history = deque(maxlen=HISTORY_LEN)
         self.locker = LockWatcher()
+        self.media = MediaWatcher(self.locker)
         self.host = socket.gethostname()
         self.user = getpass.getuser()
         self.threads = psutil.cpu_count(logical=True)
@@ -444,6 +546,7 @@ class Collector:
             },
             "gpu": gpu,
             "procs": self.procs,
+            "media": self.media.info,
         }
         self.history.append([round(total, 1), round(vm.percent, 1), int(rd), int(wr), int(down), int(up),
                              gpu["util"] if gpu else None])
