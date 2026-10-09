@@ -289,12 +289,13 @@ label { color: var(--dim); letter-spacing: 2px; }
 #procs { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .plist { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
 .plist li {
-  display: grid; grid-template-columns: 44px minmax(0, 1fr) 120px 130px 150px;
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) 140px 130px 150px;
   align-items: center; gap: 12px; height: 28px; padding: 0 10px; font-size: 25px; color: var(--bright);
 }
 .plist li .rk { color: var(--dim); }
 .plist li .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.plist li .pid { color: var(--dim); text-align: right; }
+.plist li .pid { display: flex; justify-content: space-between; color: var(--dim); }   /* "PID" stays put, the number right-aligns */
+.plist li .pid i { font-style: normal; }
 .plist li .val { color: var(--c); text-align: right; }
 .plist li .bar { height: 8px; }
 .plist li.top { background: var(--ct); box-shadow: inset 4px 0 0 var(--c); }
@@ -699,7 +700,7 @@ function build(d) {
   cores.innerHTML = d.cpu.per.map((_, i) =>
     `<div class="core"><label>C${pad(i)}</label><div class="bar"><s></s></div><b>0%</b></div>`).join('');
   const li = n => Array.from({ length: 5 }, (_, i) =>
-    `<li class="${i ? '' : 'top'}"><span class="rk">${pad(i + 1)}</span><span class="nm"></span><span class="pid"></span>${n ? '<div class="bar"><s></s></div>' : '<span></span>'}<span class="val"></span></li>`).join('');
+    `<li class="${i ? '' : 'top'}"><span class="rk">${pad(i + 1)}</span><span class="nm"></span><span class="pid"><i>PID</i><span></span></span>${n ? '<div class="bar"><s></s></div>' : '<span></span>'}<span class="val"></span></li>`).join('');
   $('proc-cpu').innerHTML = li(true);
   $('proc-mem').innerHTML = li(false);
   if (d.gpu) {
@@ -737,7 +738,7 @@ function renderProcs(id, rows, kind) {
     li.style.visibility = p ? 'visible' : 'hidden';
     if (!p) continue;
     setText(li.querySelector('.nm'), p.name);
-    setText(li.querySelector('.pid'), 'PID ' + p.pid);
+    setText(li.querySelector('.pid span'), String(p.pid));
     if (kind === 'cpu') {
       setText(li.querySelector('.val'), p.pct.toFixed(1) + '%');
       setBar(li.querySelector('.bar'), p.pct, loadColor(p.pct));
