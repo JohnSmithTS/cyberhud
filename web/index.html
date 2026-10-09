@@ -717,13 +717,14 @@ function renderDisks(disks) {
     box.dataset.sig = sig;
     box.innerHTML = disks.map(x => `
       <div class="disk"><div class="kv"><label>${x.mount === '/' ? 'ROOT' : x.net ? 'NAS' : 'DISK'}</label>
-        <span class="sub">${x.net ? x.device : x.device.replace('/dev/', '') + ' // ' + x.fs.toUpperCase()}</span><em></em></div>
+        <span class="sub"></span><em></em></div>
         <div class="kv" style="font-size:24px"><span class="used"></span><span class="io" style="flex:none"></span></div>
         <div class="bar thin"><s></s></div></div>`).join('');
   }
   [...box.children].forEach((el, i) => {
     const x = disks[i];
     el.classList.toggle('down', !x.ok);
+    setText(el.querySelector('.sub'), x.net ? x.device : x.device.replace('/dev/', '') + ' // ' + x.fs.toUpperCase());
     setText(el.querySelector('em'), x.ok && x.pct != null ? x.pct.toFixed(1) + '%' : 'LINK DOWN');
     setText(el.querySelector('.used'), x.total ? `${fmtSize(x.used)} / ${fmtSize(x.total)}` : '--');
     setText(el.querySelector('.io'), x.rd !== undefined ? `▼ ${fmtRate(x.rd)}  ▲ ${fmtRate(x.wr)}` : '');
