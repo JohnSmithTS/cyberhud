@@ -1,0 +1,822 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CyberHUD</title>
+<style>
+/* ============================================================
+   CONFIG: colors. Change these and everything follows,
+   including the canvas graphs and the digital rain.
+   ============================================================ */
+:root {
+  --bg: #05010a;
+  --yellow: #FCEE0A;
+  --cyan: #00F0FF;
+  --magenta: #FF2A6D;
+  --dim: #3a6f80;
+  --bright: #E8F9FF;
+  --panel: rgba(10, 4, 24, .78);
+  --cut: 22px;                 /* size of the 45° corner cuts */
+  --rain-opacity: .25;
+  --scanlines: .22;            /* darkness of the CRT lines, 0 to disable */
+  --jp: 'Noto Sans CJK JP', 'Noto Sans JP', 'Droid Sans Fallback', sans-serif;
+}
+
+@font-face { font-family: 'Orbitron'; src: url(fonts/Orbitron-VF.ttf) format('truetype'); font-weight: 400 900; font-display: block; }
+@font-face { font-family: 'VT323'; src: url(fonts/VT323-Regular.ttf) format('truetype'); font-display: block; }
+
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--bright); cursor: default; user-select: none; }
+body { font-family: 'VT323', var(--jp), monospace; }
+
+#rain { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; opacity: var(--rain-opacity); }
+#crt {
+  position: fixed; inset: 0; pointer-events: none; z-index: 10;
+  background:
+    repeating-linear-gradient(to bottom, rgba(0,0,0,var(--scanlines)) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.55) 100%);
+}
+
+/* The stage is laid out at 1080px tall and scaled to the screen by JS. */
+#stage {
+  position: absolute; left: 0; top: 0; width: 1920px; height: 1080px;
+  transform-origin: 0 0; box-sizing: border-box;
+  padding: 22px 30px var(--reserve-bottom, 58px);
+  display: grid; gap: 14px;
+  grid-template-rows: auto auto minmax(0, 1fr) minmax(0, 1.3fr) auto auto;
+}
+
+/* ---------------------------------------------------------------- header */
+header { display: flex; justify-content: space-between; align-items: flex-end; }
+#host {
+  position: relative; margin: 0; font: 900 78px/0.95 'Orbitron', sans-serif; letter-spacing: 6px;
+  color: var(--yellow); text-shadow: -3px 0 var(--magenta), 3px 0 var(--cyan);
+}
+#host::before, #host::after { content: attr(data-text); position: absolute; left: 0; top: 0; opacity: 0; text-shadow: none; }
+#host.glitch { animation: jitter .38s steps(2) 1; }
+/* overlays are only visible inside the keyframes, so they vanish the moment the animation ends */
+#host.glitch::before { color: var(--cyan); animation: sliceA .38s steps(3) 1; }
+#host.glitch::after  { color: var(--magenta); animation: sliceB .38s steps(3) 1; }
+@keyframes jitter {
+  0% { transform: none } 25% { transform: translate(-5px, 1px) skewX(-8deg) } 50% { transform: translate(4px, -1px) }
+  75% { transform: translate(-2px, 0) skewX(5deg) } 100% { transform: none }
+}
+@keyframes sliceA {
+  0% { opacity: .9; clip-path: inset(8% 0 72% 0); transform: translate(-10px) } 33% { opacity: .9; clip-path: inset(52% 0 22% 0); transform: translate(7px) }
+  66% { opacity: .9; clip-path: inset(28% 0 50% 0); transform: translate(-5px) } 100% { opacity: .9; clip-path: inset(78% 0 4% 0); transform: translate(6px) }
+}
+@keyframes sliceB {
+  0% { opacity: .9; clip-path: inset(64% 0 12% 0); transform: translate(9px) } 33% { opacity: .9; clip-path: inset(14% 0 66% 0); transform: translate(-7px) }
+  66% { opacity: .9; clip-path: inset(40% 0 38% 0); transform: translate(6px) } 100% { opacity: .9; clip-path: inset(2% 0 84% 0); transform: translate(-4px) }
+}
+.node { margin-top: 12px; font-size: 27px; letter-spacing: 2px; color: var(--dim); }
+.node b { color: var(--cyan); font-weight: normal; }
+.node .sq { color: var(--yellow); margin: 0 6px; }
+#link { color: var(--yellow); }
+#link.lost { color: var(--magenta); }
+/* blinking is toggled from JS twice a second: an infinite CSS animation would make
+   Chromium produce a new frame on every vsync, even while nothing visibly changes */
+body.blink-off .blink { visibility: hidden; }
+
+.clockbox { text-align: right; }
+#clock {
+  font: 700 84px/0.9 'Orbitron', sans-serif; letter-spacing: 4px; color: var(--cyan);
+  text-shadow: 0 0 14px rgba(0, 240, 255, .45), 2px 0 var(--magenta);
+  font-variant-numeric: tabular-nums;
+}
+#date { margin-top: 12px; font-size: 27px; letter-spacing: 3px; color: var(--dim); }
+#date b { color: var(--yellow); font-weight: normal; }
+
+.hazard {
+  height: 10px;
+  background: repeating-linear-gradient(-45deg, var(--yellow) 0 11px, var(--bg) 11px 22px);
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 100%, 10px 100%);
+  opacity: .85;
+}
+
+/* ---------------------------------------------------------------- panels */
+.panel {
+  --c: var(--cyan); --ct: rgba(0, 240, 255, .12);
+  position: relative; min-height: 0; box-sizing: border-box;
+  padding: 40px 22px 18px;
+  background: var(--panel);
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+  display: flex; flex-direction: column; gap: 8px;
+}
+/* 1.5px neon border as an even-odd ring, so the cut corners get an edge too */
+.panel::before {
+  content: ''; position: absolute; inset: 0; background: var(--c); opacity: .85; pointer-events: none;
+  clip-path: polygon(evenodd,
+    var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut), var(--cut) 0,
+    calc(var(--cut) + .6px) 1.5px, 1.5px calc(var(--cut) + .6px), 1.5px calc(100% - 1.5px),
+    calc(100% - var(--cut) - .6px) calc(100% - 1.5px), calc(100% - 1.5px) calc(100% - var(--cut) - .6px),
+    calc(100% - 1.5px) 1.5px, calc(var(--cut) + .6px) 1.5px);
+}
+.yellow  { --c: var(--yellow);  --ct: rgba(252, 238, 10, .10); }
+.magenta { --c: var(--magenta); --ct: rgba(255, 42, 109, .12); }
+.cyan    { --c: var(--cyan);    --ct: rgba(0, 240, 255, .10); }
+
+.tag {
+  position: absolute; left: 0; top: 0; height: 28px; box-sizing: border-box;
+  padding: 0 30px 0 34px; background: var(--c); color: var(--bg);
+  font: 900 17px/28px 'Orbitron', sans-serif; letter-spacing: 3px; white-space: nowrap;
+  clip-path: polygon(var(--cut) 0, 100% 0, calc(100% - 16px) 100%, 0 100%, 0 var(--cut));
+}
+.tag i { font: 700 15px/28px var(--jp); font-style: normal; letter-spacing: 2px; margin-left: 4px; }
+.meta { position: absolute; right: 24px; top: 6px; font-size: 22px; letter-spacing: 2px; color: var(--dim); white-space: nowrap; }
+.meta b { color: var(--c); font-weight: normal; }
+
+label { color: var(--dim); letter-spacing: 2px; }
+.mag { color: var(--magenta) !important; }
+
+/* stat blocks */
+.stats { display: flex; gap: 46px; align-items: flex-end; }
+.stat { display: flex; align-items: baseline; gap: 10px; }
+.stat label { font-size: 24px; }
+.stat b { font-size: 56px; line-height: .8; font-weight: normal; color: var(--bright); text-shadow: 0 0 10px rgba(232, 249, 255, .25); }
+.stat u { font-size: 26px; text-decoration: none; color: var(--c); }
+.stat.mag b { color: var(--magenta); text-shadow: 0 0 10px rgba(255, 42, 109, .45); }
+
+/* key/value rows */
+.kv { display: flex; align-items: baseline; gap: 12px; font-size: 26px; white-space: nowrap; }
+.kv label { font-size: 22px; min-width: 62px; }
+.kv span { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.kv em { font-style: normal; color: var(--c); font-size: 30px; }
+.kv.big { font-size: 34px; }
+.kv.big em { font-size: 40px; }
+.sub { color: var(--dim); font-size: 22px; }
+
+/* segmented bars; the fill is a scaled element so updates are compositor-only */
+.bar { position: relative; height: 12px; flex: none; background: rgba(58, 111, 128, .18); overflow: hidden; }
+.bar.thin { height: 8px; }
+.bar s { position: absolute; inset: 0; background: var(--bc, var(--c)); transform-origin: 0 50%; transform: scaleX(0); }
+.bar::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 6px, rgba(5, 1, 10, .9) 6px 8px); }
+
+/* graphs */
+.graph { position: relative; flex: 1 1 0; min-height: 50px; border-top: 1px solid rgba(58, 111, 128, .35); border-bottom: 1px solid rgba(58, 111, 128, .35); }
+.graph canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.graph .scale { position: absolute; right: 4px; top: 2px; font-size: 18px; color: var(--dim); }
+.legend { display: flex; gap: 22px; font-size: 24px; color: var(--dim); }
+.legend b { font-weight: normal; }
+
+/* ---------------------------------------------------------------- CPU */
+#cores { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px 28px; }
+.core { display: grid; grid-template-columns: 44px 1fr 62px; align-items: center; gap: 10px; font-size: 24px; }
+.core b { font-weight: normal; text-align: right; color: var(--bc); }
+
+/* ---------------------------------------------------------------- middle row */
+#mid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; min-height: 0; }
+#mid.with-gpu { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#p-gpu { display: none; }
+#mid.with-gpu #p-gpu { display: flex; }
+
+.disk { display: flex; flex-direction: column; gap: 3px; }
+.disk .kv { font-size: 25px; }
+.disk .kv em { font-size: 27px; }
+.disk .io { color: var(--dim); font-size: 20px; letter-spacing: 1px; }
+.disk.down .kv em { color: var(--magenta); }
+
+.speeds { display: flex; gap: 26px; align-items: baseline; }
+.speeds div { font-size: 46px; line-height: 1; white-space: nowrap; }
+.speeds u { text-decoration: none; font-size: 24px; color: var(--dim); }
+.dn { color: var(--cyan); }
+.up { color: var(--magenta); }
+
+/* ---------------------------------------------------------------- processes */
+#procs { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.plist { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
+.plist li {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) 120px 130px 150px;
+  align-items: center; gap: 12px; height: 28px; padding: 0 10px; font-size: 25px; color: var(--bright);
+}
+.plist li .rk { color: var(--dim); }
+.plist li .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plist li .pid { color: var(--dim); text-align: right; }
+.plist li .val { color: var(--c); text-align: right; }
+.plist li .bar { height: 8px; }
+.plist li.top { background: var(--ct); box-shadow: inset 4px 0 0 var(--c); }
+.plist li.top .nm { color: var(--c); }
+.plist li.top .rk { color: var(--c); }
+
+/* ---------------------------------------------------------------- footer */
+footer { display: flex; justify-content: space-between; font-size: 28px; letter-spacing: 2px; padding: 0 4px; }
+.prompt { color: var(--cyan); }
+.cursor { color: var(--yellow); }
+.status { color: var(--dim); }
+.status b { font-weight: normal; color: var(--cyan); }
+</style>
+</head>
+<body>
+<canvas id="rain"></canvas>
+
+<div id="stage">
+  <header>
+    <div>
+      <h1 id="host" data-text="NIGHT-CITY">NIGHT-CITY</h1>
+      <div class="node">NODE://<b id="node">user@night-city</b><span class="sq">■</span>NETRUNNER LINK <span id="link" class="blink">ACTIVE</span></div>
+    </div>
+    <div class="clockbox">
+      <div id="clock">00:00:00</div>
+      <div id="date"><b>---</b> // 0000.00.00 // NIGHT CITY TIME</div>
+    </div>
+  </header>
+
+  <div class="hazard"></div>
+
+  <section class="panel yellow" id="p-cpu">
+    <div class="tag">CPU<i>// 演算</i></div>
+    <div class="meta" id="cpu-meta"></div>
+    <div class="stats">
+      <div class="stat"><label>TOTAL</label><b id="cpu-total">0.0</b><u>%</u></div>
+      <div class="stat"><label>FREQ</label><b id="cpu-freq">0.00</b><u>GHz</u></div>
+      <div class="stat mag"><label>TEMP</label><b id="cpu-temp">--</b><u class="mag">°C</u></div>
+      <div class="stat"><label>LOAD</label><b id="cpu-load">0.00 0.00 0.00</b></div>
+    </div>
+    <div class="graph" id="g-cpu"><canvas></canvas><div class="scale">100%</div></div>
+    <div id="cores"></div>
+  </section>
+
+  <div id="mid">
+    <section class="panel magenta" id="p-mem">
+      <div class="tag">MEM<i>// 記憶</i></div>
+      <div class="kv big"><label>RAM</label><span><b id="mem-used">0.0</b> <span class="sub">/ <span id="mem-total">0</span> GiB</span></span><em id="mem-pct">0%</em></div>
+      <div class="bar" id="mem-bar"><s></s></div>
+      <div class="kv"><label>SWAP</label><span id="swap">0.0 / 0.0 GiB</span><em id="swap-pct">0%</em></div>
+      <div class="bar thin" id="swap-bar"><s></s></div>
+      <div class="graph" id="g-mem"><canvas></canvas><div class="scale">100%</div></div>
+    </section>
+
+    <section class="panel yellow" id="p-data">
+      <div class="tag">DATA<i>// 保存</i></div>
+      <div id="disks"></div>
+      <div class="legend"><span>R <b id="io-r" style="color:var(--yellow)">0 B/s</b></span><span>W <b id="io-w" style="color:var(--magenta)">0 B/s</b></span></div>
+      <div class="graph" id="g-io"><canvas></canvas><div class="scale"></div></div>
+    </section>
+
+    <section class="panel cyan" id="p-net">
+      <div class="tag">NET<i>// 接続</i></div>
+      <div class="kv"><label>IP</label><span id="net-ip">--</span><em id="net-if" style="font-size:24px">--</em></div>
+      <div class="speeds">
+        <div class="dn">▼ <span id="net-down">0</span> <u id="net-down-u">B/s</u></div>
+        <div class="up">▲ <span id="net-up">0</span> <u id="net-up-u">B/s</u></div>
+      </div>
+      <div class="kv"><label>SESSION</label><span><span class="dn">▼ <span id="net-tdown">0 B</span></span>&nbsp;&nbsp;<span class="up">▲ <span id="net-tup">0 B</span></span></span></div>
+      <div class="graph" id="g-net"><canvas></canvas><div class="scale"></div></div>
+    </section>
+
+    <section class="panel magenta" id="p-gpu">
+      <div class="tag">GPU<i>// 描画</i></div>
+      <div class="meta" id="gpu-name" style="top:34px"></div>
+      <div class="stats" style="gap:30px;margin-top:22px">
+        <div class="stat"><label>UTIL</label><b id="gpu-util">0</b><u>%</u></div>
+        <div class="stat mag"><label>TEMP</label><b id="gpu-temp">--</b><u class="mag">°C</u></div>
+      </div>
+      <div class="kv"><label>VRAM</label><span id="gpu-mem">0.0 / 0.0 GiB</span><em id="gpu-mem-pct">0%</em></div>
+      <div class="bar thin" id="gpu-bar"><s></s></div>
+      <div class="kv" style="font-size:23px"><label>PWR</label><span id="gpu-pwr">-- W</span><label>FAN</label><span id="gpu-fan" style="flex:none">--%</span></div>
+      <div class="graph" id="g-gpu"><canvas></canvas><div class="scale">100%</div></div>
+    </section>
+  </div>
+
+  <div id="procs">
+    <section class="panel cyan">
+      <div class="tag">PROC // CPU<i>処理</i></div>
+      <div class="meta">TOP 5 // <b>% OF TOTAL</b></div>
+      <ol class="plist" id="proc-cpu"></ol>
+    </section>
+    <section class="panel magenta">
+      <div class="tag">PROC // MEM<i>記憶</i></div>
+      <div class="meta">TOP 5 // <b>RESIDENT</b></div>
+      <ol class="plist" id="proc-mem"></ol>
+    </section>
+  </div>
+
+  <footer>
+    <div class="prompt">&gt; wake up, <span id="f-user">user</span>. the city never sleeps<span class="cursor blink">_</span></div>
+    <div class="status">UPTIME <b id="uptime">--</b> // SYS.INTEGRITY <b id="integrity">--.-%</b> // ICE <b id="ice">ONLINE</b></div>
+  </footer>
+</div>
+
+<div id="crt"></div>
+
+<script>
+'use strict';
+/* ============================================================
+   CONFIG: behaviour and layout knobs.
+   URL parameters override some of them, e.g. index.html?mock=1&bottom=0
+   ============================================================ */
+const params = new URLSearchParams(location.search);
+const CONFIG = {
+  fps: Number(params.get('fps') ?? 20),          // rain + graph animation cap
+  rain: params.get('rain') !== '0',              // digital rain layer
+  smooth: params.get('smooth') === '1',          // smooth-scrolling graphs at `fps` (costly); default steps once per second
+  pollMs: 1000,                     // stats refresh
+  lockedPollMs: 2000,               // while the screen is locked
+  graphPoints: 90,                  // seconds of history per graph
+  rainScale: 0.5,                   // rain is drawn at half resolution and upscaled (cheaper, softer)
+  rainFontPx: 15,                   // in rain-canvas pixels
+  rainDensity: 0.7,                 // share of columns that are active
+  glitchEverySec: [5, 9],           // random interval between hostname glitches
+  crt: params.get('crt') !== '0',                // scanline + vignette overlay
+  reserveBottom: Number(params.get('bottom') ?? 58),  // keep clear for the Plasma panel (44px + margin)
+  mock: params.has('mock'),
+};
+
+const $ = id => document.getElementById(id);
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const COLORS = {};
+function loadColors() { for (const k of ['yellow', 'cyan', 'magenta', 'dim', 'bright', 'bg']) COLORS[k] = css('--' + k); }
+function rgba(hex, a) {
+  const h = hex.replace('#', '');
+  const n = parseInt(h.length === 3 ? h.split('').map(c => c + c).join('') : h, 16);
+  return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`;
+}
+
+/* only touch the DOM when a value actually changes */
+const cache = new Map();
+function setText(el, v) { if (typeof el === 'string') el = $(el); if (cache.get(el) !== v) { cache.set(el, v); el.textContent = v; } }
+function setBar(el, pct, color) {
+  if (typeof el === 'string') el = $(el);
+  const s = el.firstElementChild;
+  const v = Math.max(0, Math.min(100, pct || 0)) / 100;
+  s.style.transform = `scaleX(${v})`;
+  if (color !== undefined) el.style.setProperty('--bc', color);
+}
+const pad = n => String(n).padStart(2, '0');
+
+function fmtSize(b) {
+  if (b == null) return '--';
+  const u = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB'];
+  let i = 0; while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; }
+  return (b >= 100 || i === 0 ? b.toFixed(0) : b.toFixed(1)) + ' ' + u[i];
+}
+function rateParts(bps) {
+  const u = ['B/s', 'KB/s', 'MB/s', 'GB/s'];
+  let i = 0; bps = bps || 0; while (bps >= 1000 && i < u.length - 1) { bps /= 1000; i++; }
+  return [bps >= 100 || i === 0 ? bps.toFixed(0) : bps.toFixed(1), u[i]];
+}
+const fmtRate = bps => rateParts(bps).join(' ');
+const gib = b => (b / 1073741824).toFixed(1);
+function loadColor(p) { return p >= 80 ? COLORS.magenta : p >= 50 ? COLORS.yellow : COLORS.cyan; }
+
+/* ============================================================
+   Stage scaling: layout is authored at 1080px tall; it is scaled
+   to fit the screen and widened to fill any aspect ratio.
+   ============================================================ */
+const stage = $('stage');
+function fitStage() {
+  const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+  stage.style.width = (innerWidth / s) + 'px';
+  stage.style.height = (innerHeight / s) + 'px';
+  stage.style.transform = `scale(${s})`;
+  stage.style.setProperty('--reserve-bottom', CONFIG.reserveBottom + 'px');
+}
+
+/* ============================================================
+   Graphs
+   ============================================================ */
+class Graph {
+  constructor(id, series, opts = {}) {
+    this.box = $(id);
+    this.cv = this.box.querySelector('canvas');
+    this.ctx = this.cv.getContext('2d');
+    this.scaleEl = this.box.querySelector('.scale');
+    this.series = series.map(s => ({ ...s, data: [] }));
+    this.max = opts.max || null;          // fixed max, or autoscale
+    this.floor = opts.floor || 1;         // smallest autoscale max
+    this.fmt = opts.fmt || (v => v.toFixed(0));
+    this.n = CONFIG.graphPoints;
+    this.scale = this.max || this.floor;
+    this.count = 0;
+    this.t0 = performance.now();
+    new ResizeObserver(() => this.resize()).observe(this.box);
+  }
+  resize() {
+    const r = this.box.getBoundingClientRect();
+    const dpr = devicePixelRatio || 1;
+    this.cv.width = Math.max(1, Math.round(r.width * dpr));
+    this.cv.height = Math.max(1, Math.round(r.height * dpr));
+    this.k = (r.height / Math.max(1, this.box.offsetHeight)) * dpr;  // stage px -> canvas px
+  }
+  clear() { for (const s of this.series) s.data = []; }
+  push(values) {
+    this.series.forEach((s, i) => { s.data.push(values[i] || 0); if (s.data.length > this.n + 2) s.data.shift(); });
+    this.count++;
+    this.t0 = performance.now();
+    if (!this.max) {
+      let m = this.floor;
+      for (const s of this.series) for (const v of s.data) if (v > m) m = v;
+      this.target = m * 1.15;
+      if (this.scaleEl) setText(this.scaleEl, this.fmt(this.target));
+      if (!CONFIG.smooth) this.scale = this.target;
+    }
+    if (!CONFIG.smooth) this.draw(this.t0 + CONFIG.pollMs);
+  }
+  draw(now) {
+    const { ctx, cv } = this;
+    const W = cv.width, H = cv.height, k = this.k || 1;
+    if (!this.max && this.target) this.scale += (this.target - this.scale) * 0.15;
+    const frac = Math.min(1, (now - this.t0) / CONFIG.pollMs);
+    const step = W / (this.n - 1);
+    ctx.clearRect(0, 0, W, H);
+
+    // grid: 4 horizontal lines, vertical lines every 10 samples scrolling with the data
+    ctx.strokeStyle = rgba(COLORS.dim, .22);
+    ctx.lineWidth = Math.max(1, k * .8);
+    ctx.beginPath();
+    for (let i = 1; i < 4; i++) { const y = Math.round(H * i / 4) + .5; ctx.moveTo(0, y); ctx.lineTo(W, y); }
+    const len = this.series[0].data.length;
+    for (let j = 0; j < len; j++) {
+      if ((this.count - (len - 1 - j)) % 10 !== 0) continue;
+      const x = Math.round(W - (len - 1 - j) * step + (1 - frac) * step) + .5;
+      ctx.moveTo(x, 0); ctx.lineTo(x, H);
+    }
+    ctx.stroke();
+
+    const top = this.max || this.scale || 1;
+    for (const s of this.series) {
+      const d = s.data;
+      if (d.length < 2) continue;
+      const pts = [];
+      for (let j = 0; j < d.length; j++) {
+        const x = W - (d.length - 1 - j) * step + (1 - frac) * step;
+        const y = H - Math.min(1, d[j] / top) * (H - 3 * k) - 1.5 * k;
+        pts.push(x, y);
+      }
+      const color = COLORS[s.color];
+      if (s.fill) {
+        ctx.beginPath();
+        ctx.moveTo(pts[0], H);
+        for (let i = 0; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
+        ctx.lineTo(pts[pts.length - 2], H);
+        ctx.closePath();
+        const g = ctx.createLinearGradient(0, 0, 0, H);
+        g.addColorStop(0, rgba(color, .32)); g.addColorStop(1, rgba(color, .02));
+        ctx.fillStyle = g; ctx.fill();
+      }
+      ctx.beginPath();
+      for (let i = 0; i < pts.length; i += 2) i ? ctx.lineTo(pts[i], pts[i + 1]) : ctx.moveTo(pts[i], pts[i + 1]);
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = rgba(color, .25); ctx.lineWidth = 6 * k; ctx.stroke();   // cheap glow
+      ctx.strokeStyle = color; ctx.lineWidth = 2 * k; ctx.stroke();
+    }
+  }
+}
+
+/* ============================================================
+   Digital rain
+   ============================================================ */
+const rain = {
+  cv: $('rain'),
+  glyphs: ('ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜｦﾝ' + 'アイウエオカキクケコサシスセソタチツテト' + '0123456789ABCDEF' + '◇◆□▲▼※#$%&@<>=+*').split(''),
+  init() {
+    const c = this.cv;
+    c.width = Math.ceil(innerWidth * (devicePixelRatio || 1) * CONFIG.rainScale);
+    c.height = Math.ceil(innerHeight * (devicePixelRatio || 1) * CONFIG.rainScale);
+    this.ctx = c.getContext('2d', { alpha: false });
+    this.ctx.fillStyle = COLORS.bg; this.ctx.fillRect(0, 0, c.width, c.height);
+    this.fs = CONFIG.rainFontPx;
+    this.ctx.font = `${this.fs}px VT323, ${css('--jp')}`;
+    this.ctx.textBaseline = 'top';
+    const n = Math.floor(c.width / this.fs);
+    const palette = ['cyan', 'cyan', 'magenta', 'yellow'];   // cyan-heavy mix
+    this.cols = [];
+    for (let i = 0; i < n; i++) {
+      if (Math.random() > CONFIG.rainDensity) continue;
+      this.cols.push({
+        x: i * this.fs, y: -Math.random() * c.height / this.fs, row: -1,
+        v: .25 + Math.random() * .55, color: COLORS[palette[(Math.random() * palette.length) | 0]],
+      });
+    }
+  },
+  frame() {
+    const { ctx, cv, fs } = this;
+    ctx.fillStyle = rgba(COLORS.bg, .12);
+    ctx.fillRect(0, 0, cv.width, cv.height);
+    const rows = cv.height / fs;
+    for (const c of this.cols) {
+      c.y += c.v;
+      const r = Math.floor(c.y);
+      if (r !== c.row && r >= 0) {
+        c.row = r;
+        ctx.fillStyle = Math.random() < .12 ? COLORS.bright : c.color;
+        ctx.fillText(this.glyphs[(Math.random() * this.glyphs.length) | 0], c.x, r * fs);
+      }
+      if (c.y > rows && Math.random() > .96) { c.y = -Math.random() * 20; c.row = -1; }
+    }
+  },
+};
+
+/* ============================================================
+   Animation loop (capped at CONFIG.fps, paused when locked/hidden)
+   ============================================================ */
+let graphs = [];
+let animTimer = null, locked = false;
+function animTick() {
+  const now = performance.now();
+  if (CONFIG.rain) rain.frame();
+  if (CONFIG.smooth) for (const g of graphs) g.draw(now);
+  animTimer = setTimeout(animTick, 1000 / CONFIG.fps);
+}
+function setAnimating(on) {
+  if (!CONFIG.rain && !CONFIG.smooth) on = false;   // nothing animates; graphs redraw on data
+  if (on && !animTimer) animTick();
+  else if (!on && animTimer) { clearTimeout(animTimer); animTimer = null; }
+}
+const shouldAnimate = () => !locked && !document.hidden;
+
+/* hostname glitch: a short CSS animation triggered from JS, so it costs nothing in between */
+function scheduleGlitch() {
+  const [a, b] = CONFIG.glitchEverySec;
+  setTimeout(() => {
+    if (shouldAnimate()) {
+      const h = $('host');
+      h.classList.add('glitch');
+      setTimeout(() => h.classList.remove('glitch'), 400);
+    }
+    scheduleGlitch();
+  }, (a + Math.random() * (b - a)) * 1000);
+}
+
+/* ============================================================
+   Clock
+   ============================================================ */
+const DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+/* One tick every half second, aligned to the wall clock, applies the clock, the blink
+   and the newest stats together, so the page renders at most two frames per second
+   apart from the rain. Each frame is a full-screen texture for plasmashell, so fewer
+   frames is what keeps the wallpaper cheap. */
+let pending = null;
+function tick() {
+  const d = new Date();
+  if (shouldAnimate()) {
+    document.body.classList.toggle('blink-off', d.getMilliseconds() >= 500);
+    if (pending) { render(pending); pending = null; }
+    setText('clock', `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`);
+    const date = `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}`;
+    const key = DAYS[d.getDay()] + date;
+    if (cache.get('date') !== key) { cache.set('date', key); $('date').innerHTML = `<b>${DAYS[d.getDay()]}</b> // ${date} // NIGHT CITY TIME`; }
+  }
+  setTimeout(tick, 500 - d.getMilliseconds() % 500 + 5);
+}
+
+/* ============================================================
+   Rendering stats
+   ============================================================ */
+let built = false;
+function build(d) {
+  const cores = $('cores');
+  cores.innerHTML = d.cpu.per.map((_, i) =>
+    `<div class="core"><label>C${pad(i)}</label><div class="bar"><s></s></div><b>0%</b></div>`).join('');
+  const li = n => Array.from({ length: 5 }, (_, i) =>
+    `<li class="${i ? '' : 'top'}"><span class="rk">${pad(i + 1)}</span><span class="nm"></span><span class="pid"></span>${n ? '<div class="bar"><s></s></div>' : '<span></span>'}<span class="val"></span></li>`).join('');
+  $('proc-cpu').innerHTML = li(true);
+  $('proc-mem').innerHTML = li(false);
+  if (d.gpu) {
+    $('mid').classList.add('with-gpu');
+    graphs.push(new Graph('g-gpu', [{ color: 'magenta', fill: true }], { max: 100 }));
+  }
+  built = true;
+}
+
+function renderDisks(disks) {
+  const box = $('disks');
+  const sig = disks.map(x => x.mount).join('|');
+  if (box.dataset.sig !== sig) {
+    box.dataset.sig = sig;
+    box.innerHTML = disks.map(x => `
+      <div class="disk"><div class="kv"><label>${x.mount === '/' ? 'ROOT' : x.net ? 'NAS' : 'DISK'}</label>
+        <span class="sub">${x.net ? x.device : x.device.replace('/dev/', '') + ' // ' + x.fs.toUpperCase()}</span><em></em></div>
+        <div class="kv" style="font-size:24px"><span class="used"></span><span class="io" style="flex:none"></span></div>
+        <div class="bar thin"><s></s></div></div>`).join('');
+  }
+  [...box.children].forEach((el, i) => {
+    const x = disks[i];
+    el.classList.toggle('down', !x.ok);
+    setText(el.querySelector('em'), x.ok && x.pct != null ? x.pct.toFixed(1) + '%' : 'LINK DOWN');
+    setText(el.querySelector('.used'), x.total ? `${fmtSize(x.used)} / ${fmtSize(x.total)}` : '--');
+    setText(el.querySelector('.io'), x.rd !== undefined ? `▼ ${fmtRate(x.rd)}  ▲ ${fmtRate(x.wr)}` : '');
+    setBar(el.querySelector('.bar'), x.pct, x.pct >= 90 ? COLORS.magenta : undefined);
+  });
+}
+
+function renderProcs(id, rows, kind) {
+  const items = $(id).children;
+  for (let i = 0; i < 5; i++) {
+    const li = items[i], p = rows[i];
+    li.style.visibility = p ? 'visible' : 'hidden';
+    if (!p) continue;
+    setText(li.querySelector('.nm'), p.name);
+    setText(li.querySelector('.pid'), 'PID ' + p.pid);
+    if (kind === 'cpu') {
+      setText(li.querySelector('.val'), p.pct.toFixed(1) + '%');
+      setBar(li.querySelector('.bar'), p.pct, loadColor(p.pct));
+    } else {
+      setText(li.querySelector('.val'), fmtSize(p.rss));
+    }
+  }
+}
+
+function integrity(d) {
+  let s = 100;
+  if (d.cpu.temp != null) s -= Math.max(0, d.cpu.temp - 45) * 0.35;
+  s -= Math.max(0, d.cpu.load[0] / d.cpu.threads - 0.5) * 8;
+  s -= Math.max(0, d.mem.pct - 75) * 0.3;
+  for (const x of d.disks) { if (!x.ok) s -= 4; else s -= Math.max(0, x.pct - 85) * 0.5; }
+  if (d.gpu && d.gpu.temp != null) s -= Math.max(0, d.gpu.temp - 70) * 0.3;
+  return Math.max(0, Math.min(99.9, s));
+}
+
+function fmtUptime(sec) {
+  const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60);
+  return (d ? d + 'd ' : '') + pad(h) + ':' + pad(m);
+}
+
+function render(d) {
+  if (!built) build(d);
+  const host = (d.host || 'NODE').toUpperCase();
+  setText('host', host); $('host').dataset.text = host;
+  setText('node', `${d.user}@${d.host.toLowerCase()}`);
+  setText('f-user', d.user);
+
+  // CPU
+  setText('cpu-meta', `${d.cpu.model} // ${d.cpu.cores}C/${d.cpu.threads}T`);
+  setText('cpu-total', d.cpu.total.toFixed(1));
+  setText('cpu-freq', d.cpu.freq != null ? d.cpu.freq.toFixed(2) : '--');
+  setText('cpu-temp', d.cpu.temp != null ? d.cpu.temp.toFixed(0) : '--');
+  setText('cpu-load', d.cpu.load.map(x => x.toFixed(2)).join(' '));
+  [...$('cores').children].forEach((el, i) => {
+    const p = d.cpu.per[i] || 0, c = loadColor(p);
+    el.style.setProperty('--bc', c);
+    setText(el.querySelector('b'), p.toFixed(0) + '%');
+    setBar(el.querySelector('.bar'), p);
+  });
+
+  // MEM
+  setText('mem-used', gib(d.mem.used));
+  setText('mem-total', gib(d.mem.total));
+  setText('mem-pct', d.mem.pct.toFixed(0) + '%');
+  setBar('mem-bar', d.mem.pct);
+  setText('swap', `${gib(d.mem.swap_used)} / ${gib(d.mem.swap_total)} GiB`);
+  setText('swap-pct', d.mem.swap_pct.toFixed(0) + '%');
+  setBar('swap-bar', d.mem.swap_pct);
+
+  // DATA
+  renderDisks(d.disks);
+  setText('io-r', fmtRate(d.io.read));
+  setText('io-w', fmtRate(d.io.write));
+
+  // NET
+  setText('net-ip', d.net.ip || 'NO LINK');
+  setText('net-if', d.net.iface || '--');
+  const [dv, du] = rateParts(d.net.down), [uv, uu] = rateParts(d.net.up);
+  setText('net-down', dv); setText('net-down-u', du);
+  setText('net-up', uv); setText('net-up-u', uu);
+  setText('net-tdown', fmtSize(d.net.total_down));
+  setText('net-tup', fmtSize(d.net.total_up));
+
+  // GPU
+  if (d.gpu) {
+    const g = d.gpu;
+    setText('gpu-name', g.name.replace(/^NVIDIA\s+(GeForce\s+)?/i, ''));
+    setText('gpu-util', g.util != null ? g.util : '--');
+    setText('gpu-temp', g.temp != null ? g.temp : '--');
+    const mp = g.mem_total ? g.mem_used / g.mem_total * 100 : 0;
+    setText('gpu-mem', `${gib(g.mem_used || 0)} / ${gib(g.mem_total || 0)} GiB`);
+    setText('gpu-mem-pct', mp.toFixed(0) + '%');
+    setBar('gpu-bar', mp);
+    setText('gpu-pwr', g.power != null ? `${g.power.toFixed(0)} / ${g.power_limit ? g.power_limit.toFixed(0) : '--'} W` : '-- W');
+    setText('gpu-fan', g.fan != null ? g.fan + '%' : '--');
+  }
+
+  // processes
+  renderProcs('proc-cpu', d.procs.cpu, 'cpu');
+  renderProcs('proc-mem', d.procs.mem, 'mem');
+
+  // footer
+  setText('uptime', fmtUptime(d.uptime));
+  const integ = integrity(d);
+  const ie = $('integrity');
+  setText(ie, integ.toFixed(1) + '%');
+  ie.style.color = integ >= 90 ? COLORS.cyan : integ >= 75 ? COLORS.yellow : COLORS.magenta;
+  setText('ice', d.ice ? 'ONLINE' : 'OFFLINE');
+  $('ice').style.color = d.ice ? COLORS.cyan : COLORS.magenta;
+
+  // graphs
+  gCpu.push([d.cpu.total]);
+  gMem.push([d.mem.pct]);
+  gIo.push([d.io.read, d.io.write]);
+  gNet.push([d.net.down, d.net.up]);
+  if (d.gpu && graphs[4]) graphs[4].push([d.gpu.util || 0]);
+}
+
+function setLink(ok) {
+  const l = $('link');
+  setText(l, ok ? 'ACTIVE' : 'LOST');
+  l.classList.toggle('lost', !ok);
+}
+
+/* ============================================================
+   Data source: backend, or mock data with ?mock=1
+   ============================================================ */
+const mock = {
+  t: 0, per: Array(8).fill(10), down: 2e5, up: 4e4, rd: 1e5, wr: 3e5,
+  walk(v, lo, hi, s) { return Math.max(lo, Math.min(hi, v + (Math.random() - .5) * s)); },
+  next() {
+    this.t++;
+    this.per = this.per.map((v, i) => this.walk(v + (i === 1 ? 4 : 0), 1, i === 1 ? 92 : 70, 22));
+    const total = this.per.reduce((a, b) => a + b, 0) / 8;
+    this.down = this.walk(this.down, 2e3, 9e6, 2e6); this.up = this.walk(this.up, 1e3, 1.2e6, 3e5);
+    this.rd = this.walk(this.rd, 0, 4e7, 8e6); this.wr = this.walk(this.wr, 0, 2.5e7, 6e6);
+    return {
+      ts: Date.now() / 1000, host: 'Night-City', user: 'user', uptime: 180000 + this.t, locked: false, ice: true,
+      cpu: { model: 'i7-6700K', cores: 4, threads: 8, total, per: this.per, freq: 4.0 + Math.random() * .2,
+             temp: 52 + total * .3, load: [1.42, 1.18, 0.97] },
+      mem: { total: 33558355968, used: 8.4e9 + Math.sin(this.t / 9) * 4e8, pct: 25 + Math.sin(this.t / 9) * 1.2,
+             swap_total: 8589930496, swap_used: 712704, swap_pct: 0 },
+      disks: [
+        { mount: '/', device: '/dev/sda2', fs: 'ext4', net: false, total: 501809635328, used: 282073694208, pct: 59.2, ok: true },
+        { mount: '/mnt/nas', device: '//192.168.1.20/share', fs: 'cifs', net: true, total: 21901655044096, used: 11633286721536,
+          pct: 53.1, ok: true, rd: this.rd / 3, wr: 1200 },
+      ],
+      io: { read: this.rd, write: this.wr },
+      net: { iface: 'enp0s31f6', ip: '192.168.1.10', down: this.down, up: this.up, total_down: 4.1e9 + this.t * 2e5, total_up: 6.2e8 + this.t * 4e4 },
+      gpu: { name: 'NVIDIA GeForce RTX 2070 SUPER', util: Math.round(8 + Math.random() * 30), mem_used: 1.4e9, mem_total: 8589934592,
+             temp: 41, fan: 41, clock: 1605, power: 46.2, power_limit: 215 },
+      procs: {
+        cpu: [{ name: 'chrome', pid: 801479, pct: 10.6 }, { name: 'plasmashell', pid: 691291, pct: 4.2 }, { name: 'kwin_x11', pid: 692818, pct: 2.7 },
+              { name: 'Discord', pid: 18348, pct: 1.9 }, { name: 'qbittorrent', pid: 4410, pct: 0.8 }],
+        mem: [{ name: 'chrome', pid: 801479, rss: 1.9e9 }, { name: 'plasmashell', pid: 691291, rss: 6.1e8 }, { name: 'Discord', pid: 18348, rss: 5.4e8 },
+              { name: 'qbittorrent', pid: 4410, rss: 4.1e8 }, { name: 'dockerd', pid: 1502, rss: 1.2e8 }],
+      },
+    };
+  },
+};
+
+let pollTimer = null;
+async function poll() {
+  clearTimeout(pollTimer);
+  let next = CONFIG.pollMs;
+  try {
+    let d;
+    if (CONFIG.mock) d = mock.next();
+    else {
+      const r = await fetch('/api/stats', { cache: 'no-store' });
+      d = await r.json();
+    }
+    if (!d.cpu) throw new Error('no data yet');
+    setLink(true);
+    locked = !!d.locked;
+    if (locked) next = CONFIG.lockedPollMs;
+    else pending = d;   // applied on the next tick
+  } catch (e) {
+    setLink(false);
+    next = 3000;
+  }
+  setAnimating(shouldAnimate());
+  if (!document.hidden) pollTimer = setTimeout(poll, next);
+}
+
+async function prefill() {
+  if (CONFIG.mock) { for (let i = 0; i < CONFIG.graphPoints; i++) render(mock.next()); return; }
+  try {
+    const h = await (await fetch('/api/history', { cache: 'no-store' })).json();
+    for (const g of graphs) g.clear();
+    for (const [cpu, mem, rd, wr, dn, up, gpu] of h) {
+      gCpu.push([cpu]); gMem.push([mem]); gIo.push([rd, wr]); gNet.push([dn, up]);
+      if (graphs[4] && gpu != null) graphs[4].push([gpu]);
+    }
+  } catch (e) { /* backend not up yet; graphs fill as data arrives */ }
+}
+
+/* ============================================================
+   Boot
+   ============================================================ */
+let gCpu, gMem, gIo, gNet;
+async function boot() {
+  loadColors();
+  fitStage();
+  addEventListener('resize', () => { fitStage(); if (CONFIG.rain) rain.init(); });
+  await document.fonts.ready;
+  gCpu = new Graph('g-cpu', [{ color: 'yellow', fill: true }], { max: 100 });
+  gMem = new Graph('g-mem', [{ color: 'magenta', fill: true }], { max: 100 });
+  gIo = new Graph('g-io', [{ color: 'yellow', fill: true }, { color: 'magenta' }], { floor: 1e5, fmt: fmtRate });
+  gNet = new Graph('g-net', [{ color: 'cyan', fill: true }, { color: 'magenta' }], { floor: 6e4, fmt: fmtRate });
+  graphs = [gCpu, gMem, gIo, gNet];
+  if (CONFIG.rain) rain.init(); else rain.cv.style.display = 'none';
+  if (!CONFIG.crt) $('crt').style.display = 'none';
+  tick();
+  scheduleGlitch();
+
+  // first frame: build the layout, then pre-fill graph history
+  if (CONFIG.mock) render(mock.next());
+  else {
+    try { const d = await (await fetch('/api/stats', { cache: 'no-store' })).json(); if (d.cpu) render(d); } catch (e) {}
+  }
+  if (built) await prefill();
+  document.addEventListener('visibilitychange', () => { setAnimating(shouldAnimate()); if (!document.hidden) poll(); });
+  poll();
+}
+boot();
+</script>
+</body>
+</html>

@@ -1,0 +1,523 @@
+#!/usr/bin/env python3
+"""CyberHUD stats backend.
+
+Collects system stats once per second and serves them, together with the
+dashboard page, on 127.0.0.1 only:
+
+    GET /              -> web/index.html (the dashboard)
+    GET /api/stats     -> latest snapshot as JSON
+    GET /api/history   -> recent history for pre-filling the graphs
+
+The snapshot is serialised once per tick, so any number of viewers (one per
+monitor) costs nothing extra.
+"""
+
+import ctypes
+import getpass
+import json
+import os
+import re
+import socket
+import subprocess
+import threading
+import time
+from collections import deque
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+import psutil
+
+HOST = "127.0.0.1"
+PORT = int(os.environ.get("CYBERHUD_PORT", "47800"))
+WEB_DIR = os.path.realpath(os.environ.get(
+    "CYBERHUD_WEB", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web")))
+
+TICK = 1.0              # seconds between samples
+PROC_EVERY = 3          # ticks between process scans (they are the costliest part)
+DISK_EVERY = 10         # seconds between filesystem usage checks (statvfs on a NAS is a network call)
+HISTORY_LEN = 180       # samples kept for /api/history
+
+LOCAL_FS = {"ext2", "ext3", "ext4", "xfs", "btrfs", "f2fs", "zfs", "ntfs", "ntfs3", "fuseblk", "exfat"}
+NET_FS = {"cifs", "smb3", "nfs", "nfs4", "fuse.sshfs"}
+
+
+# ---------------------------------------------------------------- GPU (NVML)
+
+class _Util(ctypes.Structure):
+    _fields_ = [("gpu", ctypes.c_uint), ("memory", ctypes.c_uint)]
+
+
+class _Mem(ctypes.Structure):
+    _fields_ = [("total", ctypes.c_ulonglong), ("free", ctypes.c_ulonglong), ("used", ctypes.c_ulonglong)]
+
+
+class NvidiaGPU:
+    """Minimal NVML binding via ctypes, so no extra Python package is needed."""
+
+    def __init__(self):
+        self.lib = ctypes.CDLL("libnvidia-ml.so.1")
+        if self.lib.nvmlInit_v2() != 0:
+            raise OSError("nvmlInit failed")
+        count = ctypes.c_uint()
+        if self.lib.nvmlDeviceGetCount_v2(ctypes.byref(count)) != 0 or count.value == 0:
+            raise OSError("no NVIDIA GPU")
+        self.handle = ctypes.c_void_p()
+        self.lib.nvmlDeviceGetHandleByIndex_v2(0, ctypes.byref(self.handle))
+        buf = ctypes.create_string_buffer(96)
+        self.lib.nvmlDeviceGetName(self.handle, buf, 96)
+        self.name = buf.value.decode(errors="replace")
+        limit = self._uint("nvmlDeviceGetEnforcedPowerLimit")
+        self.power_limit = limit / 1000 if limit is not None else None
+        self.slow = {"fan": None, "power": None}
+        self.calls = 0
+
+    def _uint(self, fn, *args):
+        val = ctypes.c_uint()
+        if getattr(self.lib, fn)(self.handle, *args, ctypes.byref(val)) != 0:
+            return None
+        return val.value
+
+    def sample(self):
+        util, mem = _Util(), _Mem()
+        ok_util = self.lib.nvmlDeviceGetUtilizationRates(self.handle, ctypes.byref(util)) == 0
+        ok_mem = self.lib.nvmlDeviceGetMemoryInfo(self.handle, ctypes.byref(mem)) == 0
+        if self.calls % 3 == 0:     # fan and power queries cost ~2 ms each, so refresh them less often
+            power = self._uint("nvmlDeviceGetPowerUsage")
+            self.slow = {"fan": self._uint("nvmlDeviceGetFanSpeed"),
+                         "power": power / 1000 if power is not None else None}
+        self.calls += 1
+        return {
+            "name": self.name,
+            "util": util.gpu if ok_util else None,
+            "mem_used": mem.used if ok_mem else None,
+            "mem_total": mem.total if ok_mem else None,
+            "temp": self._uint("nvmlDeviceGetTemperature", 0),       # NVML_TEMPERATURE_GPU
+            "fan": self.slow["fan"],
+            "power": self.slow["power"],                             # W
+            "power_limit": self.power_limit,
+        }
+
+
+# ---------------------------------------------------------------- screen lock
+
+class LockWatcher:
+    """Tracks the session screen-lock state by listening for the
+    org.freedesktop.ScreenSaver ActiveChanged signal (no polling)."""
+
+    def __init__(self):
+        self.locked = False
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def _query(self):
+        try:
+            out = subprocess.run(
+                ["gdbus", "call", "--session", "--dest", "org.freedesktop.ScreenSaver",
+                 "--object-path", "/ScreenSaver", "--method", "org.freedesktop.ScreenSaver.GetActive"],
+                capture_output=True, text=True, timeout=5).stdout
+            self.locked = "true" in out
+        except (OSError, subprocess.SubprocessError):
+            pass
+
+    def _run(self):
+        while True:
+            self._query()
+            try:
+                proc = subprocess.Popen(
+                    ["dbus-monitor", "--session",
+                     "type='signal',interface='org.freedesktop.ScreenSaver',member='ActiveChanged'"],
+                    stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+                for line in proc.stdout:
+                    line = line.strip()
+                    if line.startswith("boolean "):
+                        self.locked = line == "boolean true"
+                proc.wait()
+            except OSError:
+                pass
+            time.sleep(10)  # monitor died (e.g. bus restart); reconnect
+
+
+# ---------------------------------------------------------------- collector
+
+def default_iface():
+    """Interface that carries the default route, from /proc/net/route."""
+    try:
+        with open("/proc/net/route") as f:
+            for line in f.readlines()[1:]:
+                parts = line.split()
+                if parts[1] == "00000000" and int(parts[3], 16) & 2:
+                    return parts[0]
+    except OSError:
+        pass
+    return None
+
+
+def physical_disks():
+    """Whole block devices backed by real hardware (sda, nvme0n1, ...)."""
+    return {d for d in os.listdir("/sys/block") if os.path.exists(f"/sys/block/{d}/device")}
+
+
+def cifs_bytes():
+    """Total bytes read/written over all CIFS shares since mount."""
+    rd = wr = 0
+    try:
+        with open("/proc/fs/cifs/Stats") as f:
+            for m in re.finditer(r"Bytes read:\s*(\d+)\s+Bytes written:\s*(\d+)", f.read()):
+                rd += int(m.group(1))
+                wr += int(m.group(2))
+    except OSError:
+        return None
+    return rd, wr
+
+
+def find_temp_inputs():
+    """Locate the CPU package and NVMe temperature files under /sys/class/hwmon once."""
+    found = {}
+    base = "/sys/class/hwmon"
+    for h in sorted(os.listdir(base)):
+        try:
+            with open(f"{base}/{h}/name") as f:
+                chip = f.read().strip()
+        except OSError:
+            continue
+        if chip in ("coretemp", "k10temp", "zenpower") and "cpu" not in found:
+            inputs = sorted(n for n in os.listdir(f"{base}/{h}") if re.fullmatch(r"temp\d+_input", n))
+            pick = inputs[0] if inputs else None
+            for n in inputs:    # prefer the package / Tctl sensor
+                try:
+                    with open(f"{base}/{h}/{n.replace('_input', '_label')}") as f:
+                        if f.read().startswith(("Package", "Tctl", "Tdie")):
+                            pick = n
+                            break
+                except OSError:
+                    pass
+            if pick:
+                found["cpu"] = f"{base}/{h}/{pick}"
+        elif chip == "nvme" and "nvme" not in found and os.path.exists(f"{base}/{h}/temp1_input"):
+            found["nvme"] = f"{base}/{h}/temp1_input"
+    return found
+
+
+def read_temp(path):
+    if not path:
+        return None
+    try:
+        with open(path) as f:
+            return int(f.read()) / 1000
+    except (OSError, ValueError):
+        return None
+
+
+def apparmor_enabled():
+    try:
+        with open("/sys/module/apparmor/parameters/enabled") as f:
+            return f.read().strip() == "Y"
+    except OSError:
+        return False
+
+
+class Collector:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.snapshot = b"{}"
+        self.history = deque(maxlen=HISTORY_LEN)
+        self.locker = LockWatcher()
+        self.host = socket.gethostname()
+        self.user = getpass.getuser()
+        self.threads = psutil.cpu_count(logical=True)
+        self.cores = psutil.cpu_count(logical=False)
+        self.model = self._cpu_model()
+        self.disks = physical_disks()
+        self.temp_files = find_temp_inputs()
+        self.clk = os.sysconf("SC_CLK_TCK")
+        self.page = os.sysconf("SC_PAGE_SIZE")
+        self.proc_prev = {}     # pid -> (start time, cpu ticks)
+        self.proc_t = time.monotonic()
+        try:
+            self.gpu = NvidiaGPU()
+        except OSError:
+            self.gpu = None
+
+        self.iface = default_iface()
+        self.net0 = self._net_counters()
+        self.net_prev = self.net0
+        self.io_prev = self._io_counters()
+        self.cifs_prev = cifs_bytes()
+        self.t_prev = time.monotonic()
+
+        self.mounts = []        # filled by the usage thread
+        self._usage_busy = set()
+        self.procs = {"cpu": [], "mem": []}
+        self.tick = 0
+
+        psutil.cpu_percent(percpu=True)   # prime the deltas
+        psutil.cpu_percent()
+        self._scan_procs()
+        self._refresh_usage()
+        threading.Thread(target=self._usage_loop, daemon=True).start()
+
+    @staticmethod
+    def _cpu_model():
+        try:
+            with open("/proc/cpuinfo") as f:
+                for line in f:
+                    if line.startswith("model name"):
+                        name = line.split(":", 1)[1].strip()
+                        return re.sub(r"\(R\)|\(TM\)|CPU|@.*", "", name).replace("Intel Core", "").strip()
+        except OSError:
+            pass
+        return "CPU"
+
+    def _net_counters(self):
+        if not self.iface:
+            return None
+        return psutil.net_io_counters(pernic=True).get(self.iface)
+
+    def _io_counters(self):
+        per = psutil.disk_io_counters(perdisk=True) or {}
+        rd = sum(c.read_bytes for d, c in per.items() if d in self.disks)
+        wr = sum(c.write_bytes for d, c in per.items() if d in self.disks)
+        return rd, wr
+
+    # -- filesystem usage (runs off the main loop: a hung NAS must not stall stats)
+
+    def _refresh_usage(self):
+        parts = psutil.disk_partitions(all=True)
+        wanted = []
+        for p in parts:
+            fs = p.fstype
+            if p.mountpoint.startswith(("/snap", "/boot", "/var/lib/docker")):
+                continue
+            if fs in NET_FS:
+                wanted.append((p.mountpoint, p.device, fs, True))
+            elif fs in LOCAL_FS:
+                wanted.append((p.mountpoint, p.device, fs, False))
+        wanted.sort(key=lambda m: (m[0] != "/", m[3], m[0]))
+        known = {m["mount"]: m for m in self.mounts}
+        result = []
+        for mount, dev, fs, is_net in wanted:
+            entry = known.get(mount) or {"mount": mount, "device": dev, "fs": fs, "net": is_net,
+                                         "total": None, "used": None, "pct": None, "ok": False}
+            result.append(entry)
+            if mount in self._usage_busy:
+                continue    # previous statvfs still hanging
+            self._usage_busy.add(mount)
+            t = threading.Thread(target=self._stat_mount, args=(entry,), daemon=True)
+            t.start()
+            t.join(timeout=2)
+            if t.is_alive():
+                entry["ok"] = False
+        self.mounts = result
+
+    def _usage_loop(self):
+        while True:
+            time.sleep(DISK_EVERY * TICK)
+            try:
+                self._refresh_usage()
+            except Exception as e:
+                print(f"usage refresh failed: {e!r}", flush=True)
+
+    def _stat_mount(self, entry):
+        try:
+            u = psutil.disk_usage(entry["mount"])
+            entry.update(total=u.total, used=u.used, pct=u.percent, ok=True)
+        except OSError:
+            entry["ok"] = False
+        finally:
+            self._usage_busy.discard(entry["mount"])
+
+    # -- processes
+
+    def _scan_procs(self):
+        """Top processes from a single read of /proc/<pid>/stat each (much cheaper than psutil here)."""
+        now = time.monotonic()
+        dt = max(now - self.proc_t, 1e-3)
+        self.proc_t = now
+        prev, cur, rows = self.proc_prev, {}, []
+        for pid in os.listdir("/proc"):
+            if not pid.isdigit():
+                continue
+            try:
+                with open(f"/proc/{pid}/stat", "rb") as f:
+                    raw = f.read()
+            except OSError:
+                continue
+            l, r = raw.find(b"("), raw.rfind(b")")
+            name = raw[l + 1:r].decode(errors="replace")
+            fields = raw[r + 2:].split()
+            ticks = int(fields[11]) + int(fields[12])           # utime + stime
+            start = fields[19]                                  # starttime, guards against PID reuse
+            rss = int(fields[21]) * self.page
+            ipid = int(pid)
+            cur[ipid] = (start, ticks)
+            old = prev.get(ipid)
+            cpu = 0.0
+            if old and old[0] == start:
+                cpu = (ticks - old[1]) / self.clk / dt * 100 / self.threads
+            rows.append((name, ipid, cpu, rss))
+        self.proc_prev = cur
+        top_cpu = sorted(rows, key=lambda r: r[2], reverse=True)[:5]
+        top_mem = sorted(rows, key=lambda r: r[3], reverse=True)[:5]
+        self.procs = {
+            "cpu": [{"name": n, "pid": pid, "pct": round(c, 1)} for n, pid, c, _ in top_cpu],
+            "mem": [{"name": n, "pid": pid, "rss": r} for n, pid, _, r in top_mem],
+        }
+
+    # -- main sample
+
+    def sample(self):
+        now = time.monotonic()
+        dt = max(now - self.t_prev, 1e-3)
+        self.t_prev = now
+        self.tick += 1
+
+        per = psutil.cpu_percent(percpu=True)
+        total = psutil.cpu_percent()
+        freq = psutil.cpu_freq()
+        cpu_temp = read_temp(self.temp_files.get("cpu"))
+        nvme_temp = read_temp(self.temp_files.get("nvme"))
+
+        vm = psutil.virtual_memory()
+        sw = psutil.swap_memory()
+
+        if self.tick % 30 == 0 or not self.iface:
+            iface = default_iface()
+            if iface != self.iface:
+                self.iface = iface
+                self.net0 = self.net_prev = self._net_counters()
+        cur = self._net_counters()
+        down = up = 0.0
+        if cur and self.net_prev:
+            down = max(cur.bytes_recv - self.net_prev.bytes_recv, 0) / dt
+            up = max(cur.bytes_sent - self.net_prev.bytes_sent, 0) / dt
+        self.net_prev = cur
+        ip = None
+        for a in psutil.net_if_addrs().get(self.iface or "", []):
+            if a.family == socket.AF_INET:
+                ip = a.address
+
+        io = self._io_counters()
+        rd = max(io[0] - self.io_prev[0], 0) / dt
+        wr = max(io[1] - self.io_prev[1], 0) / dt
+        self.io_prev = io
+
+        nas = cifs_bytes()
+        nas_rd = nas_wr = 0.0
+        if nas and self.cifs_prev:
+            nas_rd = max(nas[0] - self.cifs_prev[0], 0) / dt
+            nas_wr = max(nas[1] - self.cifs_prev[1], 0) / dt
+        self.cifs_prev = nas
+
+        if self.tick % PROC_EVERY == 0:
+            self._scan_procs()
+
+        gpu = None
+        if self.gpu:
+            try:
+                gpu = self.gpu.sample()
+            except OSError:
+                gpu = None
+
+        load = os.getloadavg()
+        data = {
+            "ts": time.time(),
+            "host": self.host,
+            "user": self.user,
+            "uptime": time.time() - psutil.boot_time(),
+            "locked": self.locker.locked,
+            "ice": apparmor_enabled(),
+            "cpu": {
+                "model": self.model, "cores": self.cores, "threads": self.threads,
+                "total": total, "per": per,
+                "freq": round(freq.current / 1000, 2) if freq else None,
+                "temp": cpu_temp, "load": [round(x, 2) for x in load],
+            },
+            "mem": {
+                "total": vm.total, "used": vm.total - vm.available, "pct": vm.percent,
+                "swap_total": sw.total, "swap_used": sw.used, "swap_pct": sw.percent,
+            },
+            "disks": [dict(m, **({"rd": nas_rd, "wr": nas_wr} if m["fs"] in ("cifs", "smb3") else {}))
+                      for m in self.mounts],
+            "io": {"read": rd, "write": wr, "nvme_temp": nvme_temp},
+            "net": {
+                "iface": self.iface, "ip": ip, "down": down, "up": up,
+                "total_down": (cur.bytes_recv - self.net0.bytes_recv) if cur and self.net0 else 0,
+                "total_up": (cur.bytes_sent - self.net0.bytes_sent) if cur and self.net0 else 0,
+            },
+            "gpu": gpu,
+            "procs": self.procs,
+        }
+        self.history.append([round(total, 1), round(vm.percent, 1), int(rd), int(wr), int(down), int(up),
+                             gpu["util"] if gpu else None])
+        body = json.dumps(data, separators=(",", ":")).encode()
+        with self.lock:
+            self.snapshot = body
+
+    def run(self):
+        next_t = time.monotonic()
+        while True:
+            try:
+                self.sample()
+            except Exception as e:  # keep serving the last good snapshot
+                print(f"sample failed: {e!r}", flush=True)
+            next_t += TICK
+            time.sleep(max(next_t - time.monotonic(), 0.05))
+
+
+# ---------------------------------------------------------------- HTTP
+
+class Handler(SimpleHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    collector = None
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=WEB_DIR, **kwargs)
+
+    def _host_ok(self):
+        # Reject DNS-rebinding style requests from web pages that resolve to 127.0.0.1.
+        host = (self.headers.get("Host") or "").rsplit(":", 1)[0]
+        return host in ("127.0.0.1", "localhost")
+
+    def _json(self, body):
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        if not self._host_ok():
+            self.send_error(403)
+            return
+        path = self.path.split("?", 1)[0]
+        if path == "/api/stats":
+            with self.collector.lock:
+                body = self.collector.snapshot
+            self._json(body)
+        elif path == "/api/history":
+            self._json(json.dumps(list(self.collector.history), separators=(",", ":")).encode())
+        else:
+            super().do_GET()
+
+    def do_HEAD(self):
+        self.send_error(405)
+
+    def list_directory(self, path):
+        self.send_error(404)
+        return None
+
+    def log_message(self, fmt, *args):
+        pass
+
+
+def main():
+    collector = Collector()
+    Handler.collector = collector
+    threading.Thread(target=collector.run, daemon=True).start()
+    server = ThreadingHTTPServer((HOST, PORT), Handler)
+    server.daemon_threads = True
+    print(f"CyberHUD backend on http://{HOST}:{PORT}/ serving {WEB_DIR}", flush=True)
+    server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

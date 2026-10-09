@@ -1,0 +1,113 @@
+# CyberHUD
+
+A live cyberpunk system-monitor wallpaper for KDE Plasma 5 (built and tested on X11).
+
+```
+backend/cyberhud_server.py   stats collector + HTTP server on 127.0.0.1:47800
+web/index.html               the dashboard (HTML/CSS/JS in one file)
+web/fonts/                   Orbitron + VT323, bundled (SIL OFL)
+plasma/com.rxdread.cyberhud  Plasma wallpaper plugin (WebEngineView -> the dashboard)
+install.sh / uninstall.sh
+```
+
+The backend runs as a `systemd --user` service (`cyberhud.service`), samples once per
+second and serves `GET /api/stats` (JSON), `GET /api/history` and the page itself.
+It only listens on 127.0.0.1 and rejects requests whose `Host` isn't localhost.
+
+## Install / remove
+
+```sh
+./install.sh      # saves your current wallpaper, installs everything, switches the wallpaper
+./uninstall.sh    # restores the saved wallpaper and removes every installed file
+```
+
+Installed copies live in `~/.local/share/cyberhud/`. Edit the files in this folder, then
+re-run `./install.sh` to apply (it upgrades in place and keeps your original wallpaper saved).
+
+## Backend
+
+```sh
+systemctl --user restart cyberhud     # restart
+systemctl --user status cyberhud      # is it running?
+journalctl --user -u cyberhud -f      # logs
+curl -s http://127.0.0.1:47800/api/stats | python3 -m json.tool
+```
+
+Use another port: `CYBERHUD_PORT=47900 ./install.sh`.
+
+## Colors
+
+All colors are CSS variables at the top of `web/index.html`, in the `:root` block:
+
+| Variable | Default | Used for |
+|---|---|---|
+| `--bg` | `#05010a` | background, rain fade |
+| `--yellow` | `#FCEE0A` | hostname, CPU/DATA panels, hazard stripe |
+| `--cyan` | `#00F0FF` | clock, NET panel, low-load bars |
+| `--magenta` | `#FF2A6D` | temperatures, MEM/GPU panels, high-load bars |
+| `--dim` | `#3a6f80` | labels, grid lines |
+| `--bright` | `#E8F9FF` | values |
+| `--panel` | `rgba(10,4,24,.78)` | panel fill |
+| `--rain-opacity`, `--scanlines` | `.25`, `.22` | background effects |
+
+The canvas graphs and rain read these variables too, so one edit recolors everything.
+A panel's accent comes from its class: `class="panel yellow|cyan|magenta"`.
+
+## Layout
+
+The page is authored at 1080 px tall and scaled to the screen, so sizes in the CSS are
+in "1080p pixels".
+
+- **Rows**: `#stage { grid-template-rows: ... }`. The two `fr` values split the spare
+  height between the CPU panel and the MEM/DATA/NET/GPU row.
+- **Middle row**: `#mid` uses 3 columns, or 4 with a GPU (`#mid.with-gpu`). Reorder the
+  `<section>`s inside `<div id="mid">` to move panels.
+- **Per-core grid**: `#cores { grid-template-columns: repeat(4, 1fr) }`.
+- **Panel corner cut**: `--cut`.
+- **Bottom gap for the Plasma panel**: `CONFIG.reserveBottom` (58 px by default).
+
+Behaviour knobs (fps, rain density, graph length, glitch timing) are in the `CONFIG`
+object at the top of the `<script>`.
+
+## Preview without installing
+
+Open `web/index.html?mock=1` in a browser to see it with fake data, or
+`http://127.0.0.1:47800/` for live data.
+
+## Performance
+
+Measured on this machine (i7-6700K, RTX 2070 Super, 1920×1080), adding up the WebEngine
+renderer, plasmashell, kwin and Xorg:
+
+| Setting | CPU (one core = 100%) |
+|---|---|
+| default (rain at 20 fps, graphs step every second) | ~17% |
+| `?fps=12` | ~14% |
+| `?rain=0` (no rain) | ~10% |
+| screen locked | near 0 (nothing is drawn) |
+
+The backend itself uses about 1% of one core. Every frame the page draws becomes a
+full-screen texture that plasmashell has to repaint, so the page keeps frames rare: the clock,
+blinking text and stats all update together on one half-second tick, and only the rain
+animates continuously.
+
+To change these, add URL options to the wallpaper URL (right-click desktop >
+Configure Desktop and Wallpaper > CyberHUD > Dashboard URL), for example
+`http://127.0.0.1:47800/?fps=12&rain=0`:
+
+| Option | Effect |
+|---|---|
+| `fps=N` | rain frame rate (default 20) |
+| `rain=0` | no digital rain |
+| `smooth=1` | smooth-scrolling graphs at `fps` (prettier, roughly +7% CPU) |
+| `crt=0` | no scanline/vignette overlay |
+| `bottom=N` | space kept clear for the Plasma panel, in 1080p pixels (default 58) |
+
+## Notes
+
+- Animations run at 20 fps and stop while the screen is locked (the backend listens for
+  `org.freedesktop.ScreenSaver.ActiveChanged`) or the page is hidden.
+- Plasma creates one wallpaper per screen, so every monitor gets its own copy of the
+  dashboard, all sharing the same backend.
+- Disk usage is refreshed every 10 s on its own thread, so a NAS that stops responding
+  shows `LINK DOWN` instead of freezing the stats.

@@ -1,0 +1,16 @@
+{
+    "KPlugin": {
+        "Authors": [{ "Name": "snow" }],
+        "Category": "",
+        "Description": "Live cyberpunk system-monitor HUD (served by the cyberhud user service)",
+        "Icon": "utilities-system-monitor",
+        "Id": "com.rxdread.cyberhud",
+        "License": "MIT",
+        "Name": "CyberHUD",
+        "ServiceTypes": ["Plasma/Wallpaper"],
+        "Version": "1.0"
+    },
+    "KPackageStructure": "Plasma/Wallpaper",
+    "X-Plasma-API": "declarativeappletscript",
+    "X-Plasma-MainScript": "ui/main.qml"
+}

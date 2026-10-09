@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Remove CyberHUD and restore the wallpaper that was set before install.sh ran.
+set -euo pipefail
+
+PLUGIN_ID="com.rxdread.cyberhud"
+DEST="$HOME/.local/share/cyberhud"
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/cyberhud"
+UNIT="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/cyberhud.service"
+SAVED="$STATE_DIR/previous-wallpaper.json"
+
+say() { printf '\033[1;36m==>\033[0m %s\n' "$*"; }
+plasma_js() { qdbus org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$1"; }
+
+# ---------------------------------------------------------------- wallpaper first, while the plugin still exists
+if [ -f "$SAVED" ]; then
+    say "Restoring previous wallpaper from $SAVED"
+    PREV="$(cat "$SAVED")"
+else
+    say "No saved wallpaper found; falling back to the Image wallpaper plugin"
+    PREV='[]'
+fi
+plasma_js "
+    var saved = $PREV;
+    var byId = {};
+    saved.forEach(function (s) { byId[s.id] = s; });
+    var fallback = saved.length ? saved[0] : { plugin: 'org.kde.image', image: '' };
+    desktops().forEach(function (d) {
+        if (d.wallpaperPlugin !== '$PLUGIN_ID' && !byId[d.id]) return;   // untouched desktop
+        var s = byId[d.id] || fallback;
+        d.wallpaperPlugin = s.plugin;
+        if (s.image) {
+            d.currentConfigGroup = ['Wallpaper', s.plugin, 'General'];
+            d.writeConfig('Image', s.image);
+        }
+        d.reloadConfig();
+    });" >/dev/null && RESTORED=1 || RESTORED=0
+
+# ---------------------------------------------------------------- service
+say "Stopping and removing the backend service"
+systemctl --user disable --now cyberhud.service >/dev/null 2>&1 || true
+rm -f "$UNIT"
+systemctl --user daemon-reload
+systemctl --user reset-failed cyberhud.service >/dev/null 2>&1 || true
+
+# ---------------------------------------------------------------- plugin and files
+say "Removing Plasma wallpaper plugin"
+kpackagetool5 --type Plasma/Wallpaper --remove "$PLUGIN_ID" >/dev/null 2>&1 || true
+
+rm -rf "$DEST"
+if [ "$RESTORED" = 1 ]; then
+    rm -rf "$STATE_DIR"
+    say "CyberHUD removed and previous wallpaper restored."
+else
+    say "CyberHUD removed, but plasmashell could not be reached to restore the wallpaper."
+    say "Your saved settings are kept in $STATE_DIR (plasma-appletsrc.backup is the full Plasma config)."
+    say "Set it via Desktop > Configure Desktop and Wallpaper, or run this script again once Plasma is up."
+fi
