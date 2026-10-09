@@ -122,15 +122,18 @@ renderer, plasmashell, kwin and Xorg:
 
 | Setting | CPU (one core = 100%) |
 |---|---|
-| default (rain at 20 fps, graphs step every second) | ~17% |
-| `?fps=12` | ~14% |
-| `?rain=0` (no rain) | ~10% |
+| default (rain at 20 fps, graphs step every second) | ~21% |
+| `?fps=12` | ~17% |
+| `?rain=0` (no rain) | ~11% |
 | screen locked | near 0 (nothing is drawn) |
 
-The backend itself uses about 1% of one core. Every frame the page draws becomes a
-full-screen texture that plasmashell has to repaint, so the page keeps frames rare: the clock,
-blinking text and stats all update together on one half-second tick, and only the rain
-animates continuously.
+(Measured 2026-10-09, 30 s each, desktop otherwise idle.) The backend itself uses about 1%
+of one core. Every frame the page draws becomes a full-screen texture that plasmashell has
+to repaint, so the page keeps frames rare. Only the rain animates continuously. Each panel,
+core bar and graph picks up new stats at its own moment within the second, so the screen
+ripples instead of changing all at once, but those updates are applied inside rain frames
+and add no frames of their own. With the rain off they are batched into four slots per
+second, plus the clock's half-second tick.
 
 To change these, add URL options to the wallpaper URL (right-click desktop >
 Configure Desktop and Wallpaper > CyberHUD > Dashboard URL), for example

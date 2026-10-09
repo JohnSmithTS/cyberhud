@@ -39,6 +39,7 @@ DISK_EVERY = 10         # seconds between filesystem usage checks (statvfs on a 
 MEDIA_EVERY = 1.0       # seconds between media player polls
 FULLSCREEN_EVERY = 2.0  # seconds between fullscreen-window checks
 HISTORY_LEN = 180       # samples kept for /api/history
+GPU_STALE = 5.0         # seconds without a GPU sample before its values show as unknown
 
 LOCAL_FS = {"ext2", "ext3", "ext4", "xfs", "btrfs", "f2fs", "zfs", "ntfs", "ntfs3", "fuseblk", "exfat"}
 NET_FS = {"cifs", "smb3", "nfs", "nfs4", "fuse.sshfs"}
@@ -65,7 +66,8 @@ class NvidiaGPU:
         if self.lib.nvmlDeviceGetCount_v2(ctypes.byref(count)) != 0 or count.value == 0:
             raise OSError("no NVIDIA GPU")
         self.handle = ctypes.c_void_p()
-        self.lib.nvmlDeviceGetHandleByIndex_v2(0, ctypes.byref(self.handle))
+        if self.lib.nvmlDeviceGetHandleByIndex_v2(0, ctypes.byref(self.handle)) != 0:
+            raise OSError("no handle for GPU 0")
         buf = ctypes.create_string_buffer(96)
         self.lib.nvmlDeviceGetName(self.handle, buf, 96)
         self.name = buf.value.decode(errors="replace")
@@ -156,23 +158,28 @@ class FullscreenWatcher:
             threading.Thread(target=self._run, daemon=True).start()
 
     def _x_env(self):
-        """The service usually starts before the desktop session hands DISPLAY to systemd,
-        so look it up again (from our own environment, then systemd's) until it is known."""
-        found = {k: os.environ[k] for k in self.X_VARS if os.environ.get(k)}
+        """DISPLAY/XAUTHORITY of the current session. systemd's copy comes first: it is
+        updated at each login, while ours is whatever was set when the service started.
+        Looked up again whenever an X call fails (e.g. a new login token after re-login)."""
+        found = {}
+        try:
+            out = subprocess.run(["systemctl", "--user", "show-environment"],
+                                 capture_output=True, text=True, timeout=2).stdout
+        except (OSError, subprocess.SubprocessError):
+            out = ""
+        for line in out.splitlines():
+            k, _, v = line.partition("=")
+            if k in self.X_VARS and v:
+                found[k] = v
         if "DISPLAY" not in found:
-            try:
-                out = subprocess.run(["systemctl", "--user", "show-environment"],
-                                     capture_output=True, text=True, timeout=2).stdout
-            except (OSError, subprocess.SubprocessError):
-                out = ""
-            for line in out.splitlines():
-                k, _, v = line.partition("=")
-                if k in self.X_VARS and v:
-                    found[k] = v
+            found = {k: os.environ[k] for k in self.X_VARS if os.environ.get(k)}
         return {**os.environ, **found} if "DISPLAY" in found else None
 
     def _x(self, *cmd):
-        return subprocess.run(cmd, capture_output=True, text=True, timeout=2, env=self.env).stdout
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=2, env=self.env)
+        if r.returncode != 0:
+            raise subprocess.SubprocessError(f"{cmd[0]}: {r.stderr.strip() or r.returncode}")
+        return r.stdout
 
     def _check(self):
         m = re.search(r"window id # (0x[0-9a-f]+)", self._x("xprop", "-root", "_NET_ACTIVE_WINDOW"))
@@ -196,6 +203,7 @@ class FullscreenWatcher:
                     self.active = self._check()
                 except (OSError, subprocess.SubprocessError):
                     self.active = None
+                    self.env = None     # display or login token may have changed: look it up again
             time.sleep(FULLSCREEN_EVERY)
 
 
@@ -409,6 +417,9 @@ class Collector:
             self.gpu = NvidiaGPU()
         except OSError:
             self.gpu = None
+        self.gpu_info = (0.0, None)     # (monotonic time, last sample)
+        if self.gpu:    # off the main loop: a hung driver call must not stall the other stats
+            threading.Thread(target=self._gpu_loop, daemon=True).start()
 
         self.iface = default_iface()
         self.net0 = self._net_counters()
@@ -498,6 +509,14 @@ class Collector:
         finally:
             self._usage_busy.discard(entry["mount"])
 
+    def _gpu_loop(self):
+        while True:
+            try:
+                self.gpu_info = (time.monotonic(), self.gpu.sample())
+            except OSError:
+                self.gpu_info = (time.monotonic(), None)
+            time.sleep(TICK)
+
     # -- processes
 
     def _scan_procs(self):
@@ -583,12 +602,9 @@ class Collector:
         if self.tick % PROC_EVERY == 0:
             self._scan_procs()
 
-        gpu = None
-        if self.gpu:
-            try:
-                gpu = self.gpu.sample()
-            except OSError:
-                gpu = None
+        at, gpu = self.gpu_info
+        if now - at > GPU_STALE:    # the GPU thread is stuck (or hasn't sampled yet)
+            gpu = {"name": self.gpu.name} if self.gpu else None
 
         load = os.getloadavg()
         data = {
@@ -623,7 +639,7 @@ class Collector:
             "media": self.media.info,
         }
         self.history.append([round(total, 1), round(vm.percent, 1), int(rd), int(wr), int(down), int(up),
-                             gpu["util"] if gpu else None])
+                             gpu.get("util") if gpu else None])
         body = json.dumps(data, separators=(",", ":")).encode()
         with self.lock:
             self.snapshot = body
