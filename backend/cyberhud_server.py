@@ -7,6 +7,8 @@ dashboard page, on 127.0.0.1 only:
     GET /              -> web/index.html (the dashboard)
     GET /api/stats     -> latest snapshot as JSON
     GET /api/history   -> recent history for pre-filling the graphs
+    GET /api/event     -> the page reports an event starting or being postponed (logged)
+    GET /api/schedule  -> the page sets when the next event of a kind is due (kept on disk)
 
 The snapshot is serialised once per tick, so any number of viewers (one per
 monitor) costs nothing extra.
@@ -25,8 +27,10 @@ import threading
 import time
 from collections import deque
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs
 
 import psutil
+import random
 
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("CYBERHUD_PORT", "47800"))
@@ -40,6 +44,8 @@ MEDIA_EVERY = 1.0       # seconds between media player polls
 FULLSCREEN_EVERY = 2.0  # seconds between fullscreen-window checks
 HISTORY_LEN = 180       # samples kept for /api/history
 GPU_STALE = 5.0         # seconds without a GPU sample before its values show as unknown
+DESKTOP_GLITCH_GAP = 300  # Show Desktop plays a minor glitch only if no event started this long ago (s)
+STATE_DIR = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "cyberhud")
 
 LOCAL_FS = {"ext2", "ext3", "ext4", "xfs", "btrfs", "f2fs", "zfs", "ntfs", "ntfs3", "fuseblk", "exfat"}
 NET_FS = {"cifs", "smb3", "nfs", "nfs4", "fuse.sshfs"}
@@ -150,10 +156,12 @@ class FullscreenWatcher:
 
     X_VARS = ("DISPLAY", "XAUTHORITY")
 
-    def __init__(self, locker):
+    def __init__(self, locker, on_desktop=None):
         self.active = None
         self.locker = locker
         self.env = None
+        self.showing_desktop = False
+        self.on_desktop = on_desktop    # called when Show Desktop is switched on
         if shutil.which("xprop") and shutil.which("xwininfo"):
             threading.Thread(target=self._run, daemon=True).start()
 
@@ -182,7 +190,12 @@ class FullscreenWatcher:
         return r.stdout
 
     def _check(self):
-        m = re.search(r"window id # (0x[0-9a-f]+)", self._x("xprop", "-root", "_NET_ACTIVE_WINDOW"))
+        root = self._x("xprop", "-root", "_NET_ACTIVE_WINDOW", "_NET_SHOWING_DESKTOP")
+        showing = bool(re.search(r"_NET_SHOWING_DESKTOP\(CARDINAL\) = 1", root))
+        if showing and not self.showing_desktop and self.on_desktop:
+            self.on_desktop()
+        self.showing_desktop = showing
+        m = re.search(r"window id # (0x[0-9a-f]+)", root)
         if not m or int(m.group(1), 16) == 0:
             return None
         if "_NET_WM_STATE_FULLSCREEN" not in self._x("xprop", "-id", m.group(1), "_NET_WM_STATE"):
@@ -205,6 +218,68 @@ class FullscreenWatcher:
                     self.active = None
                     self.env = None     # display or login token may have changed: look it up again
             time.sleep(FULLSCREEN_EVERY)
+
+
+# ---------------------------------------------------------------- event schedule
+
+class Schedule:
+    """When the next major and minor event are due (unix time), shared by every open
+    page and kept on disk, so a reload (reinstall, login, Plasma restart) doesn't
+    restart the countdown. The pages pick the times; this only stores them."""
+
+    KINDS = ("major", "minor")
+
+    def __init__(self, path):
+        self.path = path
+        self.lock = threading.Lock()
+        self.due = {k: None for k in self.KINDS}
+        self.started = {k: 0.0 for k in self.KINDS}    # when one last started (s, unix)
+        try:
+            with open(path) as f:
+                saved = json.load(f)
+            now = time.time()
+            for k in self.KINDS:
+                t = saved.get(k)
+                if isinstance(t, (int, float)):
+                    # long overdue (the machine was off): due again a few minutes after login
+                    self.due[k] = t if t > now - 600 else now + random.uniform(120, 600)
+        except (OSError, ValueError, AttributeError):
+            pass
+
+    def get(self):
+        with self.lock:
+            return dict(self.due)
+
+    def set(self, kind, at):
+        now = time.time()
+        if kind not in self.KINDS or not (now - 86400 < at < now + 30 * 86400):
+            return False
+        with self.lock:
+            self.due[kind] = at
+            self._save()
+        return True
+
+    def ran(self, kind):
+        if kind in self.KINDS:
+            self.started[kind] = time.time()
+
+    def desktop_shown(self):
+        """Show Desktop: play a minor glitch now, unless an event ran a moment ago."""
+        now = time.time()
+        if now - max(self.started.values()) < DESKTOP_GLITCH_GAP:
+            return
+        if self.set("minor", now):
+            print("event: desktop shown, minor due now", flush=True)
+
+    def _save(self):
+        try:
+            os.makedirs(os.path.dirname(self.path), exist_ok=True)
+            tmp = self.path + ".tmp"
+            with open(tmp, "w") as f:
+                json.dump(self.due, f)
+            os.replace(tmp, self.path)
+        except OSError as e:
+            print(f"schedule not saved: {e!r}", flush=True)
 
 
 # ---------------------------------------------------------------- media (MPRIS)
@@ -397,7 +472,8 @@ class Collector:
         self.history = deque(maxlen=HISTORY_LEN)
         self.locker = LockWatcher()
         self.media = MediaWatcher(self.locker)
-        self.fullscreen = FullscreenWatcher(self.locker)
+        self.schedule = Schedule(os.path.join(STATE_DIR, "schedule.json"))
+        self.fullscreen = FullscreenWatcher(self.locker, on_desktop=self.schedule.desktop_shown)
         try:    # open pages reload themselves when this changes (i.e. after a reinstall)
             self.page_version = int(os.path.getmtime(os.path.join(WEB_DIR, "index.html")))
         except OSError:
@@ -637,6 +713,7 @@ class Collector:
             "gpu": gpu,
             "procs": self.procs,
             "media": self.media.info,
+            "schedule": self.schedule.get(),
         }
         self.history.append([round(total, 1), round(vm.percent, 1), int(rd), int(wr), int(down), int(up),
                              gpu.get("util") if gpu else None])
@@ -695,6 +772,22 @@ class Handler(SimpleHTTPRequestHandler):
             self._json(body)
         elif path == "/api/history":
             self._json(json.dumps(list(self.collector.history), separators=(",", ":")).encode())
+        elif path == "/api/event":
+            # the page's event log, so `journalctl --user -u cyberhud` shows what ran and why not;
+            # only short lowercase words are printed, nothing else from the request
+            q = parse_qs(self.path.partition("?")[2])
+            words = [re.sub(r"[^a-z]", "", (q.get(k) or [""])[0])[:16] for k in ("kind", "name", "state", "why")]
+            print("event:", " ".join(w for w in words if w), flush=True)
+            if words[2] == "start":
+                self.collector.schedule.ran(words[0])
+            self._json(b"{}")
+        elif path == "/api/schedule":
+            q = parse_qs(self.path.partition("?")[2])
+            try:
+                ok = self.collector.schedule.set((q.get("kind") or [""])[0], float((q.get("at") or [""])[0]))
+            except ValueError:
+                ok = False
+            self._json(b'{"ok":true}' if ok else b'{"ok":false}')
         else:
             super().do_GET()
 

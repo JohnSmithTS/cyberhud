@@ -931,7 +931,8 @@ function renderMedia(m) {
 class Abort extends Error {}
 const ev = {
   running: null, kind: null, last: null, override: {},
-  next: Infinity, nextMinor: Infinity,   // when the next major / minor event is due
+  next: Infinity, nextMinor: Infinity,   // when the next major / minor event is due (Date.now() ms)
+  hold: null,                            // kind whose due time is a local ?event= preview, not the shared one
   cleanup: [],                           // undo steps registered by a running event, run by endEvent()
   frozen: new Set(),                     // panel ids whose stats updates are paused by a minor event
 };
@@ -947,18 +948,43 @@ function setIce(text) {
 }
 
 const pick = list => list[(Math.random() * list.length) | 0];
+/* tell the backend, which logs it: journalctl --user -u cyberhud | grep event */
+function logEvent(kind, name, state, why = '') {
+  if (CONFIG.mock) return;
+  fetch(`/api/event?kind=${kind}&name=${name}&state=${state}&why=${why}`, { cache: 'no-store' }).catch(() => {});
+}
+const whyNot = () => locked ? 'locked' : document.hidden ? 'hidden' : alertState.on ? 'alert' : '';
+/* Due times are shared through the backend, which keeps them on disk: a reload (reinstall,
+   login, Plasma restart) carries on with the same countdown, every screen follows one
+   schedule, and the backend can bring a glitch forward when Show Desktop is used. */
+const DUE = { major: 'next', minor: 'nextMinor' };
+function setDue(kind, t, share = true) {
+  ev[DUE[kind]] = t;
+  if (share && !CONFIG.mock) fetch(`/api/schedule?kind=${kind}&at=${t / 1000}`, { cache: 'no-store' }).catch(() => {});
+}
 function scheduleEvent(kind = 'major', range = kind === 'major' ? CONFIG.events.everyMin : CONFIG.events.minorEveryMin) {
-  const t = performance.now() + rnd(...range) * 60000;
-  if (kind === 'major') ev.next = t; else ev.nextMinor = t;
+  setDue(kind, Date.now() + rnd(...range) * 60000);
+}
+/* take the backend's due times whenever they change (another screen, Show Desktop, a reload) */
+const seenDue = {};
+function adoptSchedule(sched) {
+  if (!sched) return;
+  for (const kind of Object.keys(DUE)) {
+    const t = sched[kind];
+    if (seenDue[kind] === t) continue;
+    seenDue[kind] = t;
+    if (t == null) scheduleEvent(kind);              // nothing scheduled yet: start the countdown
+    else if (ev.hold !== kind) ev[DUE[kind]] = t * 1000;
+  }
 }
 
 function eventTick() {      // called from tick(), twice a second
-  if (ev.running) { if (!eventOk()) endEvent(); return; }
+  if (ev.running) { if (!eventOk()) { logEvent(ev.kind, ev.last, 'cut', whyNot()); endEvent(); } return; }
   if (!built) return;
-  const now = performance.now();
+  const now = Date.now();
   const kind = now >= ev.next ? 'major' : now >= ev.nextMinor ? 'minor' : null;
   if (!kind) return;
-  if (!eventOk()) { scheduleEvent(kind, CONFIG.events.retryMin); return; }
+  if (!eventOk()) { logEvent(kind, '', 'postponed', whyNot()); scheduleEvent(kind, CONFIG.events.retryMin); return; }
   const pool = kind === 'major' ? EVENTS : MINOR, want = CONFIG.events.preview;
   runEvent(kind, pool[want] ? want : pick(Object.keys(pool).filter(n => n !== ev.last)));
 }
@@ -966,6 +992,7 @@ function eventTick() {      // called from tick(), twice a second
 async function runEvent(kind, name) {
   const token = {};
   ev.running = token; ev.kind = kind; ev.last = name;
+  logEvent(kind, name, 'start');
   if (kind === 'major') $('event').className = 'on';
   // every pause goes through wait(), which bails out once the event has been ended
   const wait = ms => new Promise(r => setTimeout(r, ms)).then(() => { if (ev.running !== token) throw new Abort(); });
@@ -983,10 +1010,11 @@ function endEvent() {
   $('event').className = ''; $('event').replaceChildren();
   $('host').classList.remove('hacked');
   if (lastStats) { setHost(hostLabel(lastStats)); setIce(lastStats.ice ? 'ONLINE' : 'OFFLINE'); }
+  if (ev.hold === kind) ev.hold = null;   // a preview has played: back to the shared schedule
   scheduleEvent(kind);
   // and keep the other kind from following straight on
-  const gap = performance.now() + 60000;
-  if (kind === 'major') ev.nextMinor = Math.max(ev.nextMinor, gap); else ev.next = Math.max(ev.next, gap);
+  const gap = Date.now() + 60000, other = kind === 'major' ? 'minor' : 'major';
+  if (ev[DUE[other]] < gap) setDue(other, gap);
 }
 
 /* a terminal-style box whose lines type themselves out */
@@ -1317,6 +1345,7 @@ async function poll() {
       if (d.page !== pageVersion) { location.reload(); return; }
     }
     setLink(true);
+    adoptSchedule(d.schedule);
     const wasLocked = locked;
     locked = !!d.locked || covers(d.fullscreen);   // the wallpaper can't be seen either way: stop drawing
     if (locked) next = CONFIG.lockedPollMs;
@@ -1523,9 +1552,12 @@ async function boot() {
   graphs = [gCpu, gMem, gIo, gNet];
   if (CONFIG.rain) rain.init(); else rain.cv.style.display = 'none';
   if (!CONFIG.crt) $('crt').style.display = 'none';
-  scheduleEvent('major'); scheduleEvent('minor');
-  if (MINOR[CONFIG.events.preview]) ev.nextMinor = performance.now() + 2000;
-  else if (CONFIG.events.preview) ev.next = performance.now() + 2000;
+  if (CONFIG.mock) { scheduleEvent('major'); scheduleEvent('minor'); }   // otherwise from the backend, below
+  const preview = CONFIG.events.preview;
+  if (MINOR[preview] || EVENTS[preview]) {
+    ev.hold = MINOR[preview] ? 'minor' : 'major';
+    setDue(ev.hold, Date.now() + 2000, false);
+  }
   buildClock();
   tick();
   scheduleGlitch();
@@ -1535,7 +1567,7 @@ async function boot() {
   // first frame: build the layout, then pre-fill graph history
   if (CONFIG.mock) render(mock.next());
   else {
-    try { const d = await (await fetch('/api/stats', { cache: 'no-store' })).json(); if (d.cpu) render(d); } catch (e) {}
+    try { const d = await (await fetch('/api/stats', { cache: 'no-store' })).json(); if (d.cpu) render(d); adoptSchedule(d.schedule); } catch (e) {}
   }
   if (built) await prefill();
   document.addEventListener('visibilitychange', () => { setAnimating(shouldAnimate()); if (!document.hidden) poll(); });

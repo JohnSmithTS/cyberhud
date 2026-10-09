@@ -122,6 +122,18 @@ Between those, every 20–40 minutes (random), something small goes wrong for a 
 A panel taken over by a glitch pauses its stats updates and catches up as soon as it ends.
 The gap between glitches is `CONFIG.events.minorEveryMin`.
 
+Using **Show Desktop** (Meta+D) plays a glitch right away, unless an event ran in the last
+5 minutes, so you get to see them even though the desktop is usually covered by windows.
+
+The backend keeps the schedule in `~/.local/state/cyberhud/schedule.json`, so reinstalling,
+logging in again or restarting Plasma carries on with the same countdown (anything that came
+due while the machine was off plays a few minutes after login). Every screen follows the
+same schedule. To see what ran, and what was postponed and why:
+
+```sh
+journalctl --user -u cyberhud | grep event
+```
+
 Events never start while the screen is locked, a fullscreen window is focused or a real red
 alert is up, and any of those ends a running event at once. They look nothing like the red
 alert, so a real problem is never mistaken for a show. Timing is in `CONFIG.events`.
