@@ -376,7 +376,7 @@ footer { display: flex; justify-content: space-between; font-size: 28px; letter-
 </style>
 </head>
 <body>
-<div id="screen" class="off">
+<div id="screen">
 <canvas id="rain"></canvas>
 
 <div id="stage">
@@ -516,6 +516,7 @@ const CONFIG = {
     loginSec: 90,
     unlock: true,                   // short boot after unlocking
     preview: params.get('boot'),    // ?boot=login or ?boot=unlock plays it on load
+    maxSec: 20,                     // failsafe: a boot still running after this is cut short
   },
   events: {                         // cosmetic random events (ICE failure, Pattern Blue, Laughing Man)
     everyMin: [120, 240],           // random gap between events, in minutes
@@ -1392,6 +1393,7 @@ async function poll() {
     }
     setLink(true);
     adoptSchedule(d.schedule);
+    screenLocked = !!d.locked;
     if (d.locked && power.on) powerOff();
     const wasLocked = locked;
     locked = !!d.locked || covers(d.fullscreen);   // the wallpaper can't be seen either way: stop drawing
@@ -1401,6 +1403,7 @@ async function poll() {
     if (!d.locked && !power.on) powerUp(CONFIG.boot.unlock && !covers(d.fullscreen) ? 'unlock' : null, d);
   } catch (e) {
     setLink(false);
+    screenLocked = false;   // can't tell: keep the screen on
     next = 3000;
   }
   setAnimating(shouldAnimate());
@@ -1593,8 +1596,24 @@ const screenEl = $('screen');
 const power = {
   on: false,        // false while blanked: locked, or before the first stats arrive
   running: null,    // token of the boot in progress
+  started: 0,       // when it began
   cleanup: [],
 };
+let screenLocked = false;   // the backend's lock state, the only thing allowed to keep the screen dark
+
+/* Failsafe: the page starts visible, and the screen can't stay dark while it can be seen.
+   This runs apart from everything else, so a broken or stuck boot can't stop it. */
+setInterval(() => {
+  try {
+    if (power.running && Date.now() - power.started > CONFIG.boot.maxSec * 1000) {
+      console.error('boot overran, showing the HUD');
+      endBoot();
+    }
+    if (power.running || screenLocked) return;
+    if (screenEl.className) { power.on = true; screenEl.className = ''; }
+    for (const el of screenEl.querySelectorAll('.boot-off')) el.classList.remove('boot-off');
+  } catch (e) { console.error('power failsafe', e); screenEl.className = ''; }
+}, 1000);
 
 function powerOff() {
   endBoot();
@@ -1620,6 +1639,7 @@ async function bootSeq(kind, d) {
   endBoot();
   const token = {};
   power.running = token;
+  power.started = Date.now();
   logEvent('boot', kind, 'start');
   const wait = ms => new Promise(r => setTimeout(r, ms)).then(() => { if (power.running !== token) throw new Abort(); });
   // everything starts dark, in the order it will come online
@@ -1722,16 +1742,22 @@ async function boot() {
 
   // first frame: build the layout, then pre-fill graph history
   let first = null;
-  if (CONFIG.mock) render(first = mock.next());
-  else {
-    try { const d = await (await fetch('/api/stats', { cache: 'no-store' })).json(); if (d.cpu) render(first = d); adoptSchedule(d.schedule); } catch (e) {}
-  }
-  if (built) await prefill();
-  // switch the screen on: a boot at login, nothing while locked (unlocking boots it), else just show
-  const B = CONFIG.boot;
-  if (B.preview === 'login' || B.preview === 'unlock') powerUp(B.preview, first);
-  else if (!first) powerUp(null);
-  else if (!first.locked) powerUp(B.login && first.desktop_age != null && first.desktop_age < B.loginSec && !covers(first.fullscreen) ? 'login' : null, first);
+  try {
+    if (CONFIG.mock) render(first = mock.next());
+    else {
+      try { const d = await (await fetch('/api/stats', { cache: 'no-store' })).json(); if (d.cpu) render(first = d); adoptSchedule(d.schedule); } catch (e) {}
+    }
+    if (built) await prefill();
+  } catch (e) { console.error('first frame', e); }
+  // switch the screen on: a boot at login, dark while locked (unlocking boots it), else just show
+  try {
+    const B = CONFIG.boot;
+    screenLocked = !!(first && first.locked);
+    if (B.preview === 'login' || B.preview === 'unlock') powerUp(B.preview, first);
+    else if (!first) powerUp(null);
+    else if (first.locked) powerOff();
+    else powerUp(B.login && first.desktop_age != null && first.desktop_age < B.loginSec && !covers(first.fullscreen) ? 'login' : null, first);
+  } catch (e) { console.error('power up', e); powerUp(null); }
   document.addEventListener('visibilitychange', () => { setAnimating(shouldAnimate()); if (!document.hidden) poll(); });
   poll();
 }
