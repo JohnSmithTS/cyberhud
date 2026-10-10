@@ -95,6 +95,14 @@ player wins over a paused one, and the one already shown is kept while it stays 
 The section is hidden when nothing is playing or paused. It needs PyGObject
 (`python3-gi`, preinstalled on KDE desktops); without it the section just stays hidden.
 
+## Power on and off
+
+The HUD behaves like a CRT monitor. When the screen locks it collapses to a line, then a dot,
+and switches off. On unlock it switches back on: a bright beam opens up and the HUD comes
+online piece by piece. At login (the page loads within 90 s of plasmashell starting) a
+power-on self test runs first, listing your real CPU, memory, GPU, disks, network and ICE.
+Reinstalls and backend restarts don't trigger it. Settings are in `CONFIG.boot`.
+
 ## Random events
 
 Every 2–4 hours (random) a short cosmetic show plays for about 25 seconds, then everything
@@ -175,6 +183,7 @@ Configure Desktop and Wallpaper > CyberHUD > Dashboard URL), for example
 | `crt=0` | no scanline/vignette overlay |
 | `bottom=N` | space kept clear for the Plasma panel, in 1080p pixels (default 58) |
 | `alert=1` | force red alert on, to preview it |
+| `boot=login` / `boot=unlock` | play the login or unlock boot on load |
 | `event=NAME` | play an event 2 s after load: `ice`, `angel`, `laughing`, or a minor glitch: `tear`, `signal`, `corrupt`, `brownout`, `probe`, `drift` |
 
 ## Notes

@@ -217,6 +217,44 @@ body.blink-off .hex.alt, body:not(.blink-off) .hex:not(.alt) { opacity: .3; }
 .lm svg { width: 380px; height: 380px; flex: none; filter: drop-shadow(0 0 24px rgba(40, 120, 255, .65)); }
 .lm .ev-box { --ec: #3D8BFF; width: 900px; }
 
+/* ---------------------------------------------------------------- power: CRT on/off and boot */
+/* #screen holds everything the "monitor" shows; it collapses to a line and a dot when the
+   screen locks, and opens back up on unlock and at login */
+#screen { position: fixed; inset: 0; }
+#screen.off { opacity: 0; }
+#screen::after { content: ''; position: absolute; inset: 0; z-index: 9; background: var(--bright); opacity: 0; pointer-events: none; }
+#screen.crt-on { animation: crt-on .6s ease-out; }
+#screen.crt-on::after { animation: beam .6s ease-out; }
+#screen.crt-off { animation: crt-off .45s ease-in; }
+#screen.crt-off::after { animation: beam-off .45s ease-in; }
+@keyframes crt-on {
+  0% { transform: scale(0, .004) } 30% { transform: scale(1, .004) }
+  65% { transform: scale(1, 1.03) } 82% { transform: scale(1, .99) } 100% { transform: none }
+}
+@keyframes beam { 0%, 30% { opacity: 1 } 75%, 100% { opacity: 0 } }
+@keyframes crt-off {
+  0% { transform: none; opacity: 1 } 35% { transform: scale(1, .004); opacity: 1 }
+  70% { transform: scale(.004, .004); opacity: 1 } 100% { transform: scale(.004, .004); opacity: 0 }
+}
+@keyframes beam-off { 0% { opacity: 0 } 35%, 100% { opacity: 1 } }
+/* parts of the HUD come online one by one */
+#screen .boot-off { opacity: 0; }   /* not visibility: the process rows set their own */
+.boot-in { animation: flick-in .4s step-end; }
+@keyframes flick-in { 0% { opacity: 0 } 15% { opacity: 1 } 30% { opacity: .15 } 45% { opacity: .9 } 60% { opacity: .3 } 75% { opacity: 1 } }
+.boot-in .graph canvas { animation: wipe .7s ease-out .15s backwards; }
+@keyframes wipe { from { clip-path: inset(0 100% 0 0) } to { clip-path: inset(0) } }
+#rain.boot-in { animation: rain-in .9s ease-out; }
+@keyframes rain-in { from { opacity: 0 } }
+/* power-on self test, at login */
+#post {
+  position: absolute; inset: 0; z-index: 6; box-sizing: border-box; padding: 70px 90px;
+  display: flex; flex-direction: column; gap: 4px; font-size: 34px; letter-spacing: 2px; color: var(--bright);
+}
+#post .ev-title { color: var(--yellow); margin: 0; }
+#post .ev-line b { font-weight: normal; color: var(--cyan); }
+#post .ev-line b.hot { color: var(--magenta); }
+#post .gap { height: 24px; }
+
 .hazard {
   height: 10px;
   background: repeating-linear-gradient(-45deg, var(--yellow) 0 11px, var(--bg) 11px 22px);
@@ -338,6 +376,7 @@ footer { display: flex; justify-content: space-between; font-size: 28px; letter-
 </style>
 </head>
 <body>
+<div id="screen" class="off">
 <canvas id="rain"></canvas>
 
 <div id="stage">
@@ -435,6 +474,7 @@ footer { display: flex; justify-content: space-between; font-size: 28px; letter-
 
   <div id="event"></div>
 </div>
+</div>
 
 <div id="crt"></div>
 
@@ -450,7 +490,7 @@ const CONFIG = {
   rain: params.get('rain') !== '0',              // digital rain layer
   smooth: params.get('smooth') === '1',          // smooth-scrolling graphs at `fps` (costly); default steps once per second
   pollMs: 1000,                     // stats refresh
-  lockedPollMs: 2000,               // while the screen is locked
+  lockedPollMs: 1000,               // while the screen is locked (also how soon an unlock is noticed)
   graphPoints: 90,                  // seconds of history per graph
   rainScale: 0.5,                   // rain is drawn at half resolution and upscaled (cheaper, softer)
   rainFontPx: 15,                   // in rain-canvas pixels
@@ -470,6 +510,12 @@ const CONFIG = {
     exitSec: 10,                    // and everything must be fine this long to clear it
     glitchEverySec: [1, 2.5],       // hostname glitch interval while alerting
     force: params.get('alert') === '1',          // ?alert=1 previews it
+  },
+  boot: {                           // CRT power-on when the HUD appears; it powers off when the screen locks
+    login: true,                    // full boot with a self test, if the desktop started within loginSec
+    loginSec: 90,
+    unlock: true,                   // short boot after unlocking
+    preview: params.get('boot'),    // ?boot=login or ?boot=unlock plays it on load
   },
   events: {                         // cosmetic random events (ICE failure, Pattern Blue, Laughing Man)
     everyMin: [120, 240],           // random gap between events, in minutes
@@ -980,7 +1026,7 @@ function adoptSchedule(sched) {
 
 function eventTick() {      // called from tick(), twice a second
   if (ev.running) { if (!eventOk()) { logEvent(ev.kind, ev.last, 'cut', whyNot()); endEvent(); } return; }
-  if (!built) return;
+  if (!built || power.running) return;
   const now = Date.now();
   const kind = now >= ev.next ? 'major' : now >= ev.nextMinor ? 'minor' : null;
   if (!kind) return;
@@ -1346,11 +1392,13 @@ async function poll() {
     }
     setLink(true);
     adoptSchedule(d.schedule);
+    if (d.locked && power.on) powerOff();
     const wasLocked = locked;
     locked = !!d.locked || covers(d.fullscreen);   // the wallpaper can't be seen either way: stop drawing
     if (locked) next = CONFIG.lockedPollMs;
     else if (wasLocked) { render(d); await prefill(); }   // graphs missed the pause: reload their history
     else render(d, true);   // panels apply it on their own schedules
+    if (!d.locked && !power.on) powerUp(CONFIG.boot.unlock && !covers(d.fullscreen) ? 'unlock' : null, d);
   } catch (e) {
     setLink(false);
     next = 3000;
@@ -1537,6 +1585,114 @@ const MINOR = {
 };
 
 /* ============================================================
+   Power: the "monitor" switches off when the screen locks and boots
+   back up on unlock. At login it runs a power-on self test first,
+   built from the real hardware. Events wait until a boot is done.
+   ============================================================ */
+const screenEl = $('screen');
+const power = {
+  on: false,        // false while blanked: locked, or before the first stats arrive
+  running: null,    // token of the boot in progress
+  cleanup: [],
+};
+
+function powerOff() {
+  endBoot();
+  power.on = false;
+  screenEl.className = 'off crt-off';
+}
+
+/* kind: 'login', 'unlock', or null to just show the HUD */
+function powerUp(kind, d) {
+  power.on = true;
+  if (kind) bootSeq(kind, d);
+  else screenEl.className = '';
+}
+
+function endBoot() {
+  if (!power.running) return;
+  power.running = null;
+  for (const undo of power.cleanup.splice(0).reverse()) { try { undo(); } catch (e) { console.error('boot cleanup', e); } }
+  screenEl.classList.remove('crt-on');
+}
+
+async function bootSeq(kind, d) {
+  endBoot();
+  const token = {};
+  power.running = token;
+  logEvent('boot', kind, 'start');
+  const wait = ms => new Promise(r => setTimeout(r, ms)).then(() => { if (power.running !== token) throw new Abort(); });
+  // everything starts dark, in the order it will come online
+  const parts = [rain.cv, ...stage.querySelectorAll(':scope > header, #hazard-row, .panel[id], footer')].filter(el => el.offsetParent || el === rain.cv);
+  for (const el of parts) el.classList.add('boot-off');
+  power.cleanup.push(() => { for (const el of parts) el.classList.remove('boot-off', 'boot-in'); });
+  screenEl.className = 'crt-on';
+  try {
+    await wait(650);
+    if (kind === 'login' && d) await selfTest(d, wait);
+    const gap = kind === 'login' ? 150 : 90;
+    for (const el of parts) {
+      el.classList.replace('boot-off', 'boot-in');
+      const tag = el.classList.contains('panel') && el.querySelector('.tag');
+      if (tag) {
+        const f = document.createElement('span');
+        f.className = 'fault'; f.textContent = 'INIT';
+        tag.append(f);
+        power.cleanup.push(() => f.remove());
+        wait(rnd(350, 550)).then(() => { f.textContent = 'ONLINE'; }, () => {});
+      }
+      await wait(rnd(gap * .7, gap * 1.3));
+    }
+    await wait(1400);
+  } catch (e) { if (!(e instanceof Abort)) console.error('boot', kind, e); }
+  finally { if (power.running === token) endBoot(); }
+}
+
+/* the BIOS screen: real hardware, typed out line by line */
+async function selfTest(d, wait) {
+  const box = document.createElement('div');
+  box.id = 'post'; stage.append(box);
+  power.cleanup.push(() => box.remove());
+  const add = (cls, text = '') => { const el = document.createElement('div'); el.className = cls; el.textContent = text; box.append(el); return el; };
+  const type = async (text, cls = '') => {
+    const l = add('ev-line ' + cls);
+    for (let i = 4; i < text.length + 4; i += 4) { l.textContent = text.slice(0, i); await wait(16); }
+    return l;
+  };
+  const check = async (label, status, ok = true) => {
+    const l = await type((label.length > 52 ? label.slice(0, 51) + '…' : label).padEnd(54, '.') + ' ');
+    await wait(rnd(120, 280));
+    const b = document.createElement('b');
+    b.textContent = status; if (!ok) b.className = 'hot';
+    l.append(b);
+  };
+
+  add('ev-title', 'NIGHT-CITY BIOS v2.077');
+  add('ev-line dim', 'NETRUNNER EDITION // POWER-ON SELF TEST');
+  add('gap');
+  await wait(400);
+  await check(`CPU    ${d.cpu.model} // ${d.cpu.cores}C/${d.cpu.threads}T`, 'OK');
+  // memory test: count up to the real total
+  const mem = await type('MEMORY '), total = Math.round(d.mem.total / 1048576);
+  for (let i = 1; i <= 12; i++) { mem.textContent = `MEMORY ${Math.round(total * i / 12)} MiB`.padEnd(54, '.') + ' '; await wait(45); }
+  const b = document.createElement('b'); b.textContent = 'OK'; mem.append(b);
+  if (d.gpu) await check(`GPU    ${d.gpu.name.replace(/^NVIDIA\s+(GeForce\s+)?/i, '')}${d.gpu.mem_total ? ` // ${gib(d.gpu.mem_total)} GiB` : ''}`, 'OK');
+  for (const x of d.disks) {
+    const name = x.mount === '/' ? 'ROOT' : x.net ? 'NAS' : 'DISK';
+    await check(`${name.padEnd(7)}${x.net ? x.device : x.device.replace('/dev/', '') + ' // ' + x.fs.toUpperCase()}`, x.ok ? 'OK' : 'NO LINK', x.ok);
+  }
+  await check(`NET    ${d.net.iface || '--'} // ${d.net.ip || 'NO ADDRESS'}`, d.net.ip ? 'LINKED' : 'NO LINK', !!d.net.ip);
+  await check('ICE    BLACK WALL DAEMON', d.ice ? 'ONLINE' : 'OFFLINE', d.ice);
+  add('gap');
+  await type('> jacking in ...', 'dim');
+  await wait(500);
+  await type(`> wake up, ${d.user}.`, 'ok');
+  await wait(900);
+  for (const o of [0, 1, 0, 1, 0]) { box.style.opacity = o; await wait(60); }
+  box.remove();
+}
+
+/* ============================================================
    Boot
    ============================================================ */
 let gCpu, gMem, gIo, gNet;
@@ -1565,11 +1721,17 @@ async function boot() {
   blinker($('cursor'), 530, 530);
 
   // first frame: build the layout, then pre-fill graph history
-  if (CONFIG.mock) render(mock.next());
+  let first = null;
+  if (CONFIG.mock) render(first = mock.next());
   else {
-    try { const d = await (await fetch('/api/stats', { cache: 'no-store' })).json(); if (d.cpu) render(d); adoptSchedule(d.schedule); } catch (e) {}
+    try { const d = await (await fetch('/api/stats', { cache: 'no-store' })).json(); if (d.cpu) render(first = d); adoptSchedule(d.schedule); } catch (e) {}
   }
   if (built) await prefill();
+  // switch the screen on: a boot at login, nothing while locked (unlocking boots it), else just show
+  const B = CONFIG.boot;
+  if (B.preview === 'login' || B.preview === 'unlock') powerUp(B.preview, first);
+  else if (!first) powerUp(null);
+  else if (!first.locked) powerUp(B.login && first.desktop_age != null && first.desktop_age < B.loginSec && !covers(first.fullscreen) ? 'login' : null, first);
   document.addEventListener('visibilitychange', () => { setAnimating(shouldAnimate()); if (!document.hidden) poll(); });
   poll();
 }

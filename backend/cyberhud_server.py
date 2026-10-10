@@ -508,6 +508,8 @@ class Collector:
         self._usage_busy = set()
         self.procs = {"cpu": [], "mem": []}
         self.tick = 0
+        self.shell = None       # our plasmashell process, see desktop_age()
+        self.shell_scan = 0.0
 
         psutil.cpu_percent(percpu=True)   # prime the deltas
         psutil.cpu_percent()
@@ -526,6 +528,28 @@ class Collector:
         except OSError:
             pass
         return "CPU"
+
+    def desktop_age(self):
+        """Seconds since our plasmashell started, or None. The page plays its full boot
+        sequence when it loads soon after, i.e. at login, not after a reinstall."""
+        try:
+            if self.shell is not None and self.shell.is_running():
+                return time.time() - self.shell.create_time()
+        except psutil.Error:
+            pass
+        self.shell = None
+        if time.monotonic() - self.shell_scan < 5:     # a full process scan, so not every tick
+            return None
+        self.shell_scan = time.monotonic()
+        uid = os.getuid()
+        for p in psutil.process_iter(["name", "uids"]):
+            if p.info["name"] == "plasmashell" and p.info["uids"] and p.info["uids"].real == uid:
+                self.shell = p
+                try:
+                    return time.time() - p.create_time()
+                except psutil.Error:
+                    self.shell = None
+        return None
 
     def _net_counters(self):
         if not self.iface:
@@ -690,6 +714,7 @@ class Collector:
             "user": self.user,
             "uptime": time.time() - psutil.boot_time(),
             "locked": self.locker.locked,
+            "desktop_age": self.desktop_age(),
             "fullscreen": self.fullscreen.active,
             "ice": apparmor_enabled(),
             "cpu": {
