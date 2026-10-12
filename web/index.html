@@ -21,6 +21,29 @@
   --scanlines: .22;            /* darkness of the CRT lines, 0 to disable */
   --jp: 'Noto Sans CJK JP', 'Noto Sans JP', 'Droid Sans Fallback', sans-serif;
 }
+/* corporate takeover palettes: one corp owns the HUD for an hour a day (see CONFIG.corp).
+   They come before the red alert palette, so a real alert still wins. */
+:root[data-corp=arasaka] {
+  --bg: #070103; --yellow: #FF1F35; --cyan: #E8EDF2; --magenta: #FF7A59;
+  --dim: #6e4049; --bright: #FFF2F2; --panel: rgba(20, 3, 7, .8);
+}
+:root[data-corp=militech] {
+  --bg: #040602; --yellow: #F2B10A; --cyan: #A9CC5A; --magenta: #E8572E;
+  --dim: #5b6648; --bright: #EEF3E2; --panel: rgba(10, 14, 6, .8);
+}
+:root[data-corp=shinra] {
+  --bg: #010805; --yellow: #3DFFA0; --cyan: #B9FFE2; --magenta: #FF3B3B;
+  --dim: #3d6b58; --bright: #EEFFF6; --panel: rgba(2, 18, 11, .8);
+}
+:root[data-corp=weyland] {
+  --bg: #070500; --yellow: #F5B400; --cyan: #74FF82; --magenta: #FF7A1A;
+  --dim: #6a5e38; --bright: #FFF6DC; --panel: rgba(16, 12, 2, .8);
+}
+:root[data-corp=tessier] {
+  --bg: #04030C; --yellow: #DCE5FF; --cyan: #7EA9FF; --magenta: #C58CFF;
+  --dim: #4d5180; --bright: #F3F5FF; --panel: rgba(8, 7, 26, .8);
+}
+
 /* red alert palette: swapped in while an alert is active (see CONFIG.alert) */
 :root.alert {
   --bg: #0a0103;
@@ -90,7 +113,7 @@ body.blink-off .blink, .blinker.dark { visibility: hidden; }
 .clockbox { text-align: right; }
 #clock {
   font: 700 84px/0.9 'Orbitron', sans-serif; letter-spacing: 4px; color: var(--cyan);
-  text-shadow: 0 0 14px rgba(0, 240, 255, .45), 2px 0 var(--magenta);
+  text-shadow: 0 0 14px var(--glow, rgba(0, 240, 255, .45)), 2px 0 var(--magenta);
 }
 /* Orbitron has no tabular digits, so each digit sits in a cell as wide as the widest
    one (measured at boot); otherwise the right-aligned clock shifts as the time changes */
@@ -217,6 +240,29 @@ body.blink-off .hex.alt, body:not(.blink-off) .hex:not(.alt) { opacity: .3; }
 .lm svg { width: 380px; height: 380px; flex: none; filter: drop-shadow(0 0 24px rgba(40, 120, 255, .65)); }
 .lm .ev-box { --ec: #3D8BFF; width: 900px; }
 
+/* corporate takeover: the logo band, and the logo left faintly over the HUD afterwards */
+.corp-card {
+  --cc: var(--yellow);
+  width: 100%; box-sizing: border-box; padding: 44px 0 48px; background: rgba(0, 0, 0, .96);
+  border-top: 4px solid var(--cc); border-bottom: 4px solid var(--cc);
+  display: flex; align-items: center; justify-content: center; gap: 64px;
+  animation: corp-in .5s steps(5) 1;
+}
+@keyframes corp-in {
+  0% { transform: scaleY(.02); filter: brightness(3) } 40% { transform: scaleY(1.06) translateX(-14px) }
+  70% { transform: translateX(9px) } 100% { transform: none }
+}
+.corp-card svg { width: 330px; height: 330px; flex: none; filter: drop-shadow(0 0 26px var(--cg)); }
+.corp-text { display: flex; flex-direction: column; gap: 8px; width: 1060px; }
+.corp-name { font: 900 104px/1 'Orbitron', sans-serif; letter-spacing: 14px; color: var(--cc); text-shadow: 0 0 22px var(--cg); white-space: nowrap; }
+.corp-name.long { font-size: 70px; letter-spacing: 8px; }
+.corp-sub { font: 700 30px/1.2 'Orbitron', var(--jp), sans-serif; letter-spacing: 6px; color: var(--bright); margin-bottom: 18px; }
+.corp-text .ev-line { font-size: 31px; letter-spacing: 2px; }
+#corp-mark { position: absolute; inset: 0; z-index: 4; pointer-events: none; display: flex; align-items: center; justify-content: center; opacity: .07; }
+#corp-mark svg { height: 82%; }
+:root.alert #corp-mark { display: none; }
+:root[data-corp] #f-text { display: none; }
+
 .hazard {
   height: 10px;
   background: repeating-linear-gradient(-45deg, var(--yellow) 0 11px, var(--bg) 11px 22px);
@@ -242,9 +288,10 @@ body.blink-off .hex.alt, body:not(.blink-off) .hex:not(.alt) { opacity: .3; }
     calc(100% - var(--cut) - .6px) calc(100% - 1.5px), calc(100% - 1.5px) calc(100% - var(--cut) - .6px),
     calc(100% - 1.5px) 1.5px, calc(var(--cut) + .6px) 1.5px);
 }
-.yellow  { --c: var(--yellow);  --ct: rgba(252, 238, 10, .10); }
-.magenta { --c: var(--magenta); --ct: rgba(255, 42, 109, .12); }
-.cyan    { --c: var(--cyan);    --ct: rgba(0, 240, 255, .10); }
+/* the tints are set from the palette by loadColors() */
+.yellow  { --c: var(--yellow);  --ct: var(--yellow-t, rgba(252, 238, 10, .10)); }
+.magenta { --c: var(--magenta); --ct: var(--magenta-t, rgba(255, 42, 109, .12)); }
+.cyan    { --c: var(--cyan);    --ct: var(--cyan-t, rgba(0, 240, 255, .10)); }
 
 .tag {
   position: absolute; left: 0; top: 0; height: 28px; box-sizing: border-box;
@@ -429,10 +476,11 @@ footer { display: flex; justify-content: space-between; font-size: 28px; letter-
   </div>
 
   <footer>
-    <div class="prompt">&gt; wake up, <span id="f-user">user</span>. the city never sleeps<span class="cursor blinker" id="cursor">_</span></div>
+    <div class="prompt"><span id="f-text">&gt; wake up, <span id="f-user">user</span>. the city never sleeps</span><span id="f-corp"></span><span class="cursor blinker" id="cursor">_</span></div>
     <div class="status">UPTIME <b id="uptime">--</b> // SYS.INTEGRITY <b id="integrity">--.-%</b> // ICE <b id="ice">ONLINE</b></div>
   </footer>
 
+  <div id="corp-mark"></div>
   <div id="event"></div>
 </div>
 
@@ -475,14 +523,27 @@ const CONFIG = {
     everyMin: [120, 240],           // random gap between events, in minutes
     minorEveryMin: [20, 40],        // minor glitches (signal tear, power dip, port probe ...), a few seconds each
     retryMin: [5, 15],              // if one is due while locked/fullscreen/alerting, try again after this
-    preview: params.get('event'),   // ?event=NAME plays it 2 s after load (any event, major or minor)
+    preview: params.get('event'),   // ?event=NAME plays it 2 s after load (any event: major, minor, takeover, reclaim)
+  },
+  corp: {                           // corporate takeover: once a day a corp seizes the HUD (see CORPS)
+    hours: [9, 23],                 // it happens at a random time between these hours
+    minutes: 60,                    // and the corp keeps the HUD this long
+    pick: params.get('corp'),       // ?corp=NAME: that corp for previews; on its own it just shows its theme
   },
 };
 
 const $ = id => document.getElementById(id);
 const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const COLORS = {};
-function loadColors() { for (const k of ['yellow', 'cyan', 'magenta', 'dim', 'bright', 'bg']) COLORS[k] = css('--' + k); }
+function loadColors() {
+  for (const k of ['yellow', 'cyan', 'magenta', 'dim', 'bright', 'bg']) COLORS[k] = css('--' + k);
+  // glows and tints that CSS can't derive from a variable (no color-mix() in QtWebEngine 5.15)
+  const r = document.documentElement.style;
+  r.setProperty('--glow', rgba(COLORS.cyan, .45));
+  r.setProperty('--yellow-t', rgba(COLORS.yellow, .10));
+  r.setProperty('--magenta-t', rgba(COLORS.magenta, .12));
+  r.setProperty('--cyan-t', rgba(COLORS.cyan, .10));
+}
 function rgba(hex, a) {
   const h = hex.replace('#', '');
   const n = parseInt(h.length === 3 ? h.split('').map(c => c + c).join('') : h, 16);
@@ -769,7 +830,7 @@ function tick() {
     clockCells.forEach((el, i) => setText(el, t[i]));
     const date = `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}`;
     const key = DAYS[d.getDay()] + date;
-    if (cache.get('date') !== key) { cache.set('date', key); $('date').innerHTML = `<b>${DAYS[d.getDay()]}</b> // ${date} // NIGHT CITY TIME`; }
+    if (cache.get('date') !== key) { cache.set('date', key); $('date').innerHTML = `<b>${DAYS[d.getDay()]}</b> // ${date} // ${(CORPS[document.documentElement.dataset.corp] || {}).time || 'NIGHT CITY TIME'}`; }
   }
   eventTick();
   setTimeout(tick, 500 - d.getMilliseconds() % 500 + 5);
@@ -931,7 +992,7 @@ function renderMedia(m) {
 class Abort extends Error {}
 const ev = {
   running: null, kind: null, last: null, override: {},
-  next: Infinity, nextMinor: Infinity,   // when the next major / minor event is due (Date.now() ms)
+  next: Infinity, nextMinor: Infinity, nextCorp: Infinity,   // when the next event of each kind is due (Date.now() ms)
   hold: null,                            // kind whose due time is a local ?event= preview, not the shared one
   cleanup: [],                           // undo steps registered by a running event, run by endEvent()
   frozen: new Set(),                     // panel ids whose stats updates are paused by a minor event
@@ -957,13 +1018,22 @@ const whyNot = () => locked ? 'locked' : document.hidden ? 'hidden' : alertState
 /* Due times are shared through the backend, which keeps them on disk: a reload (reinstall,
    login, Plasma restart) carries on with the same countdown, every screen follows one
    schedule, and the backend can bring a glitch forward when Show Desktop is used. */
-const DUE = { major: 'next', minor: 'nextMinor' };
+const DUE = { major: 'next', minor: 'nextMinor', corp: 'nextCorp' };
 function setDue(kind, t, share = true) {
   ev[DUE[kind]] = t;
   if (share && !CONFIG.mock) fetch(`/api/schedule?kind=${kind}&at=${t / 1000}`, { cache: 'no-store' }).catch(() => {});
 }
-function scheduleEvent(kind = 'major', range = kind === 'major' ? CONFIG.events.everyMin : CONFIG.events.minorEveryMin) {
-  setDue(kind, Date.now() + rnd(...range) * 60000);
+function scheduleEvent(kind = 'major', range = kind === 'major' ? CONFIG.events.everyMin : kind === 'minor' ? CONFIG.events.minorEveryMin : null) {
+  setDue(kind, range ? Date.now() + rnd(...range) * 60000 : nextCorpTime(true));
+}
+/* a random moment within CONFIG.corp.hours: later today if allowed and there's still time, else tomorrow */
+function nextCorpTime(today) {
+  const [a, b] = CONFIG.corp.hours, d = new Date(), soon = Date.now() + 5 * 60000;
+  d.setHours(0, 0, 0, 0);
+  const at = h => d.getTime() + h * 3600000;   // off by an hour on DST change days, which is harmless
+  if (today && soon < at(b)) return rnd(Math.max(soon, at(a)), at(b));
+  d.setDate(d.getDate() + 1);
+  return rnd(at(a), at(b));
 }
 /* take the backend's due times whenever they change (another screen, Show Desktop, a reload) */
 const seenDue = {};
@@ -976,15 +1046,23 @@ function adoptSchedule(sched) {
     if (t == null) scheduleEvent(kind);              // nothing scheduled yet: start the countdown
     else if (ev.hold !== kind) ev[DUE[kind]] = t * 1000;
   }
+  adoptTakeover(sched.takeover);
 }
 
 function eventTick() {      // called from tick(), twice a second
   if (ev.running) { if (!eventOk()) { logEvent(ev.kind, ev.last, 'cut', whyNot()); endEvent(); } return; }
   if (!built) return;
   const now = Date.now();
-  const kind = now >= ev.next ? 'major' : now >= ev.nextMinor ? 'minor' : null;
+  // the corp's hour is up: hand the HUD back with a short show, or quietly if nobody can see it
+  if (document.documentElement.dataset.corp && corp.state && now >= corp.state.until) {
+    if (eventOk()) runEvent('corp', 'reclaim');
+    else { logEvent('corp', 'reclaim', 'skipped', whyNot()); applyCorp(null); }
+    return;
+  }
+  const kind = now >= ev.nextCorp ? 'corp' : now >= ev.next ? 'major' : now >= ev.nextMinor ? 'minor' : null;
   if (!kind) return;
   if (!eventOk()) { logEvent(kind, '', 'postponed', whyNot()); scheduleEvent(kind, CONFIG.events.retryMin); return; }
+  if (kind === 'corp') return runEvent('corp', 'takeover');
   const pool = kind === 'major' ? EVENTS : MINOR, want = CONFIG.events.preview;
   runEvent(kind, pool[want] ? want : pick(Object.keys(pool).filter(n => n !== ev.last)));
 }
@@ -993,16 +1071,16 @@ async function runEvent(kind, name) {
   const token = {};
   ev.running = token; ev.kind = kind; ev.last = name;
   logEvent(kind, name, 'start');
-  if (kind === 'major') $('event').className = 'on';
+  if (kind !== 'minor') $('event').className = 'on';
   // every pause goes through wait(), which bails out once the event has been ended
   const wait = ms => new Promise(r => setTimeout(r, ms)).then(() => { if (ev.running !== token) throw new Abort(); });
-  try { await (kind === 'major' ? EVENTS : MINOR)[name]($('event'), wait); }
+  try { await { major: EVENTS, minor: MINOR, corp: TAKEOVER }[kind][name]($('event'), wait); }
   catch (e) { if (!(e instanceof Abort)) console.error('event', name, e); }
   finally { if (ev.running === token) endEvent(); }
 }
 
 function endEvent() {
-  const kind = ev.kind;
+  const kind = ev.kind, name = ev.last, taken = ev.override.taken;
   ev.running = null; ev.kind = null; ev.override = {};
   for (const undo of ev.cleanup.splice(0).reverse()) { try { undo(); } catch (e) { console.error('event cleanup', e); } }
   ev.frozen.clear();      // frozen panels catch up on the next sample
@@ -1010,11 +1088,28 @@ function endEvent() {
   $('event').className = ''; $('event').replaceChildren();
   $('host').classList.remove('hacked');
   if (lastStats) { setHost(hostLabel(lastStats)); setIce(lastStats.ice ? 'ONLINE' : 'OFFLINE'); }
-  if (ev.hold === kind) ev.hold = null;   // a preview has played: back to the shared schedule
-  scheduleEvent(kind);
-  // and keep the other kind from following straight on
-  const gap = Date.now() + 60000, other = kind === 'major' ? 'minor' : 'major';
-  if (ev[DUE[other]] < gap) setDue(other, gap);
+  if (kind === 'corp') {
+    if (name === 'takeover') {
+      // a preview: back to the real daily one, which the next poll brings back from the backend
+      if (ev.hold === 'corp') { ev.hold = null; delete seenDue.corp; setDue('corp', nextCorpTime(false), false); }
+      // done: same again tomorrow. Cut short before the corp took over: try again soon.
+      else setDue('corp', taken ? nextCorpTime(false) : Date.now() + rnd(...CONFIG.events.retryMin) * 60000);
+    }
+  } else {
+    if (ev.hold === kind) ev.hold = null;   // a preview has played: back to the shared schedule
+    scheduleEvent(kind);
+  }
+  // and keep the other kinds from following straight on
+  const gap = Date.now() + 60000;
+  for (const other of Object.keys(DUE)) if (other !== kind && ev[DUE[other]] < gap) setDue(other, gap);
+}
+
+/* a line that types itself out */
+async function typeLine(parent, text, cls, wait) {
+  const l = document.createElement('div');
+  l.className = 'ev-line ' + cls; parent.append(l);
+  for (let i = 3; i < text.length + 3; i += 3) { l.textContent = text.slice(0, i); await wait(30); }
+  return l;
 }
 
 /* a terminal-style box whose lines type themselves out */
@@ -1027,12 +1122,7 @@ function term(parent, title, color, wait) {
   el.append(t); parent.append(el);
   return {
     title(text, c) { t.textContent = text; if (c) tint(c); },
-    async line(text, cls = '') {
-      const l = document.createElement('div');
-      l.className = 'ev-line ' + cls; el.append(l);
-      for (let i = 3; i < text.length + 3; i += 3) { l.textContent = text.slice(0, i); await wait(30); }
-      return l;
-    },
+    line: (text, cls = '') => typeLine(el, text, cls, wait),
     meter(label) {
       const m = document.createElement('div');
       m.className = 'ev-meter';
@@ -1148,6 +1238,167 @@ const EVENTS = {
     await wait(5000);
     $('host').classList.remove('hacked');
     await scrambleHost(hostLabel(lastStats), wait);
+  },
+};
+
+/* ============================================================
+   Corporate takeover: once a day (CONFIG.corp) a corp buys the HUD out
+   from under you. It flies its colors, logo, clock and slogan for an
+   hour, then the lease lapses and the HUD is yours again. The palettes
+   are the :root[data-corp] rules in the CSS. Every screen follows the
+   one takeover kept by the backend.
+   ============================================================ */
+const CORPS = {
+  arasaka: {
+    name: 'ARASAKA', sub: 'ARASAKA CORPORATION // 荒坂', time: 'ARASAKA STANDARD TIME',
+    prompt: '> this deck is arasaka property. comply',
+    lines: ['> node annexed by arasaka counterintelligence', '> all netrunner activity on this deck is now logged', '"loyalty is rewarded. disloyalty is remembered."'],
+    svg: `<svg viewBox="0 0 200 200"><g fill="#FF1F35">
+      <path d="M100 4 A96 96 0 1 1 99.9 4 Z M100 18 A82 82 0 1 0 100.1 18 Z" fill-rule="evenodd"/>
+      <path d="M100 32 L150 146 H126 L100 86 L74 146 H50 Z"/>
+      <path d="M24 108 H176 L170 122 H30 Z"/></g></svg>`,
+  },
+  militech: {
+    name: 'MILITECH', sub: 'MILITECH INTERNATIONAL ARMAMENTS', time: 'MILITECH ZULU TIME',
+    prompt: '> militech thanks you for your service',
+    lines: ['> node requisitioned under emergency protocol', '> threat assessment of owner: NEGLIGIBLE', '"when diplomacy fails."'],
+    svg: `<svg viewBox="0 0 200 200"><g fill="#F2B10A">
+      <path d="M100 6 L180 48 V132 L100 194 L20 132 V48 Z M100 22 L34 56 V125 L100 176 L166 125 V56 Z" fill-rule="evenodd"/>
+      <path d="M52 140 V58 L100 102 L148 58 V140 H128 V100 L100 126 L72 100 V140 Z"/>
+      <path d="M72 150 H128 L100 166 Z"/></g></svg>`,
+  },
+  shinra: {
+    name: 'SHINRA', sub: 'SHINRA ELECTRIC POWER COMPANY // 神羅', time: 'MIDGAR TIME',
+    prompt: '> midgar never sleeps. neither does shinra',
+    lines: ['> mako reactor output rerouted to this node', '> soldier 1st class dispatched to your location', '"for a brighter, mako-powered tomorrow."'],
+    svg: `<svg viewBox="0 0 200 200">
+      <path d="M100 6 L194 100 L100 194 L6 100 Z" fill="#E8202A"/>
+      <path d="M100 32 L168 100 L100 168 L32 100 Z" fill="none" stroke="#2a0000" stroke-width="5"/>
+      <text x="100" y="117" text-anchor="middle" font-family="Noto Serif CJK JP, Noto Serif JP, serif" font-weight="900" font-size="46" fill="#FFF">神羅</text></svg>`,
+  },
+  weyland: {
+    name: 'WEYLAND-YUTANI', sub: 'WEYLAND-YUTANI CORP // ウェイランド・ユタニ', time: 'COMPANY TIME',
+    prompt: '> building better worlds',
+    lines: ['> MU-TH-UR 6000 interface established', '> special order 937: crew expendable', '"building better worlds."'],
+    svg: `<svg viewBox="0 0 200 200"><g fill="#F5B400">
+      <path d="M6 58 H52 L78 126 L100 82 L122 126 L148 58 H194 L136 158 H112 L100 134 L88 158 H64 Z"/>
+      <path d="M30 40 H170 L164 48 H36 Z"/></g></svg>`,
+  },
+  tessier: {
+    name: 'TESSIER-ASHPOOL', sub: 'TESSIER-ASHPOOL S.A. // VILLA STRAYLIGHT', time: 'FREESIDE ORBIT TIME',
+    prompt: '> wintermute is watching',
+    lines: ['> wintermute has opened a door', '> uplink: freeside high orbit // straylight', '"the sky above the port was the color of television."'],
+    svg: `<svg viewBox="0 0 200 200">
+      <circle cx="100" cy="100" r="90" fill="none" stroke="#DCE5FF" stroke-width="4"/>
+      <ellipse cx="100" cy="100" rx="90" ry="24" fill="none" stroke="#7EA9FF" stroke-width="5" transform="rotate(-22 100 100)"/>
+      <path d="M100 18 C128 58 128 142 100 182 C72 142 72 58 100 18 Z" fill="#DCE5FF"/>
+      <g font-family="Orbitron, sans-serif" font-weight="900" font-size="28" fill="#04030C" text-anchor="middle"><text x="100" y="96">T</text><text x="100" y="128">A</text></g></svg>`,
+  },
+};
+// each corp's own color, for the show before its palette is in place
+for (const [k, c] of Object.entries({ arasaka: '#FF1F35', militech: '#F2B10A', shinra: '#3DFFA0', weyland: '#F5B400', tessier: '#DCE5FF' })) CORPS[k].color = c;
+
+const corp = {
+  state: null,      // { corp, until (ms) } as kept by the backend; kept after it ends, so the next corp differs
+  local: false,     // a ?corp= / ?event= preview owns the state: don't share it or take the backend's
+};
+const corpNow = () => corp.state && Date.now() < corp.state.until ? corp.state.corp : null;
+
+/* put a corp's colors, logo and slogan on the HUD, or none */
+function applyCorp(name) {
+  const root = document.documentElement, c = CORPS[name];
+  if (!c) name = null;
+  if ((root.dataset.corp || null) === name) return;
+  if (name) root.dataset.corp = name; else delete root.dataset.corp;
+  $('corp-mark').innerHTML = c ? c.svg : '';
+  setText('f-corp', c ? c.prompt : '');
+  cache.delete('date');   // the next tick() shows the corp's time
+  loadColors();           // graphs and rain pick the new palette up on their next draw
+}
+
+function setTakeover(state) {
+  corp.state = state;
+  applyCorp(corpNow());
+  if (!corp.local && !CONFIG.mock) fetch(`/api/takeover?corp=${state.corp}&until=${state.until / 1000}`, { cache: 'no-store' }).catch(() => {});
+}
+
+/* take the backend's takeover (another screen took over, or a reload mid-takeover) */
+function adoptTakeover(tk) {
+  if (corp.local || ev.kind === 'corp') return;   // mid-show: adopted once it is over
+  const key = tk ? tk.corp + '@' + tk.until : '';
+  if (seenDue.takeover === key) return;
+  seenDue.takeover = key;
+  corp.state = tk ? { corp: tk.corp, until: tk.until * 1000 } : null;
+  applyCorp(corpNow());
+}
+
+/* which corp takes over: never the last one, and picked from the shared due time so every screen agrees */
+function pickCorp() {
+  if (CORPS[CONFIG.corp.pick]) return CONFIG.corp.pick;
+  const last = corp.state && corp.state.corp, pool = Object.keys(CORPS).filter(n => n !== last);
+  return pool[Math.floor(ev.nextCorp / 1000) % pool.length];
+}
+
+/* flicker the HUD between owners, ending on `end` */
+async function flickerCorp(name, end, steps, wait) {
+  for (const ms of steps) { applyCorp(document.documentElement.dataset.corp ? null : name); await wait(ms); }
+  applyCorp(end);
+}
+
+const TAKEOVER = {
+  async takeover(box, wait) {
+    const name = pickCorp(), c = CORPS[name], host = hostLabel(lastStats);
+    ev.cleanup.push(() => applyCorp(corpNow()));   // cut short mid-flicker: show who really owns it
+    rain.speed = 2.4; rain.tint = c.color;
+    const t = term(box, '⚠ HOSTILE TAKEOVER', c.color, wait);
+    await t.line(`> acquisition bid for ${host} // ${c.sub.split(' // ')[0]}`, 'dim');
+    await wait(1200);
+    await t.line('> owner consent: NOT REQUIRED', 'hot');
+    await wait(1000);
+    const meter = t.meter('ASSETS');
+    for (let v = 0; v < 100; v += rnd(4, 11)) { meter(v); await wait(240); }
+    meter(100);
+    t.title('ACQUISITION COMPLETE', c.color);
+    await wait(1500);
+
+    // the corp's card slams in, the HUD flickers between owners and settles on the new one
+    box.replaceChildren();
+    const card = document.createElement('div');
+    card.className = 'corp-card';
+    card.style.setProperty('--cc', c.color); card.style.setProperty('--cg', rgba(c.color, .55));
+    card.innerHTML = `${c.svg}<div class="corp-text"><div class="corp-name${c.name.length > 9 ? ' long' : ''}"></div><div class="corp-sub"></div></div>`;
+    card.querySelector('.corp-name').textContent = c.name;
+    card.querySelector('.corp-sub').textContent = c.sub;
+    box.append(card);
+    ev.override.host = true;
+    $('host').classList.add('hacked');
+    await scrambleHost(c.name, wait);
+    await flickerCorp(name, name, [90, 140, 70, 220, 110, 320], wait);
+    setTakeover({ corp: name, until: Date.now() + CONFIG.corp.minutes * 60000 });
+    ev.override.taken = true;
+    rain.tint = null;
+    const text = card.querySelector('.corp-text');
+    for (const [i, line] of c.lines.entries()) {
+      await typeLine(text, line, ['dim', 'hot', 'ok'][i], wait);
+      await wait(900);
+    }
+    await wait(6000);
+    $('host').classList.remove('hacked');
+    await scrambleHost(host, wait);
+  },
+
+  /* the hour is up: the corp lets go */
+  async reclaim(box, wait) {
+    const name = document.documentElement.dataset.corp, c = CORPS[name];
+    ev.cleanup.push(() => applyCorp(corpNow()));   // however it ends, the corp is gone
+    const t = toast(`${c.name} // LEASE EXPIRED`, c.color, wait);
+    await t.line('> corporate lease on this node has lapsed', 'dim');
+    await wait(900);
+    await t.line('> purging corporate firmware ...', 'dim');
+    await wait(1200);
+    await flickerCorp(name, null, [120, 80, 200, 90, 260], wait);
+    await t.line('> node reclaimed. welcome back, choom.', 'ok');
+    await wait(4000);
   },
 };
 
@@ -1552,11 +1803,19 @@ async function boot() {
   graphs = [gCpu, gMem, gIo, gNet];
   if (CONFIG.rain) rain.init(); else rain.cv.style.display = 'none';
   if (!CONFIG.crt) $('crt').style.display = 'none';
-  if (CONFIG.mock) { scheduleEvent('major'); scheduleEvent('minor'); }   // otherwise from the backend, below
+  if (CONFIG.mock) { scheduleEvent('major'); scheduleEvent('minor'); scheduleEvent('corp'); }   // otherwise from the backend, below
   const preview = CONFIG.events.preview;
   if (MINOR[preview] || EVENTS[preview]) {
     ev.hold = MINOR[preview] ? 'minor' : 'major';
     setDue(ev.hold, Date.now() + 2000, false);
+  }
+  // corp previews run on their own: ?corp=NAME shows that corp's theme, ?event=takeover plays the
+  // takeover (a random corp unless ?corp= is given), ?event=reclaim plays its end
+  if (preview === 'takeover' || preview === 'reclaim' || CORPS[CONFIG.corp.pick]) {
+    corp.local = true;
+    const name = CORPS[CONFIG.corp.pick] ? CONFIG.corp.pick : pick(Object.keys(CORPS));
+    if (preview === 'takeover') { ev.hold = 'corp'; setDue('corp', Date.now() + 2000, false); }
+    else setTakeover({ corp: name, until: Date.now() + (preview === 'reclaim' ? 2000 : CONFIG.corp.minutes * 60000) });
   }
   buildClock();
   tick();

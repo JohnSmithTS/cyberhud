@@ -122,10 +122,31 @@ Between those, every 20–40 minutes (random), something small goes wrong for a 
 A panel taken over by a glitch pauses its stats updates and catches up as soon as it ends.
 The gap between glitches is `CONFIG.events.minorEveryMin`.
 
+### Corporate takeover
+
+Once a day, at a random time between 09:00 and 23:00, a corp makes a hostile takeover of the
+HUD. A buyout runs, the corp's logo card slams in, the HUD flickers between owners and settles
+on the corp's colors. The logo stays faintly over the HUD, and the clock and footer carry its
+time and slogan. After an hour the lease expires and the HUD flickers back to normal. It is
+never the same corp two days running.
+
+| Corp | Preview |
+|---|---|
+| Arasaka (Cyberpunk) | `?corp=arasaka` |
+| Militech (Cyberpunk) | `?corp=militech` |
+| Shinra (Final Fantasy VII) | `?corp=shinra` |
+| Weyland-Yutani (Alien) | `?corp=weyland` |
+| Tessier-Ashpool (Neuromancer) | `?corp=tessier` |
+
+`?corp=NAME` on its own shows that corp's theme. `?event=takeover` plays the takeover
+(add `&corp=NAME` to choose the corp) and `?event=reclaim` plays the end of one. Timing is in
+`CONFIG.corp`. The logos are fan renditions, not the official artwork, and the names belong
+to their owners, so rethink this before making the repo public.
+
 Using **Show Desktop** (Meta+D) plays a glitch right away, unless an event ran in the last
 5 minutes, so you get to see them even though the desktop is usually covered by windows.
 
-The backend keeps the schedule in `~/.local/state/cyberhud/schedule.json`, so reinstalling,
+The backend keeps the schedule (and any takeover in progress) in `~/.local/state/cyberhud/schedule.json`, so reinstalling,
 logging in again or restarting Plasma carries on with the same countdown (anything that came
 due while the machine was off plays a few minutes after login). Every screen follows the
 same schedule. To see what ran, and what was postponed and why:
@@ -175,7 +196,8 @@ Configure Desktop and Wallpaper > CyberHUD > Dashboard URL), for example
 | `crt=0` | no scanline/vignette overlay |
 | `bottom=N` | space kept clear for the Plasma panel, in 1080p pixels (default 58) |
 | `alert=1` | force red alert on, to preview it |
-| `event=NAME` | play an event 2 s after load: `ice`, `angel`, `laughing`, or a minor glitch: `tear`, `signal`, `corrupt`, `brownout`, `probe`, `drift` |
+| `event=NAME` | play an event 2 s after load: `ice`, `angel`, `laughing`, a minor glitch: `tear`, `signal`, `corrupt`, `brownout`, `probe`, `drift`, or the corporate `takeover` / `reclaim` |
+| `corp=NAME` | show a corp's takeover theme: `arasaka`, `militech`, `shinra`, `weyland`, `tessier` |
 
 ## Notes
 

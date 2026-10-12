@@ -9,6 +9,7 @@ dashboard page, on 127.0.0.1 only:
     GET /api/history   -> recent history for pre-filling the graphs
     GET /api/event     -> the page reports an event starting or being postponed (logged)
     GET /api/schedule  -> the page sets when the next event of a kind is due (kept on disk)
+    GET /api/takeover  -> the page sets which corp has taken the HUD over, and until when (kept on disk)
 
 The snapshot is serialised once per tick, so any number of viewers (one per
 monitor) costs nothing extra.
@@ -223,17 +224,19 @@ class FullscreenWatcher:
 # ---------------------------------------------------------------- event schedule
 
 class Schedule:
-    """When the next major and minor event are due (unix time), shared by every open
-    page and kept on disk, so a reload (reinstall, login, Plasma restart) doesn't
-    restart the countdown. The pages pick the times; this only stores them."""
+    """When the next event of each kind is due (unix time), and which corp has taken
+    the HUD over until when. Shared by every open page and kept on disk, so a reload
+    (reinstall, login, Plasma restart) doesn't restart the countdown or drop the
+    takeover. The pages pick the values; this only stores them."""
 
-    KINDS = ("major", "minor")
+    KINDS = ("major", "minor", "corp")
 
     def __init__(self, path):
         self.path = path
         self.lock = threading.Lock()
         self.due = {k: None for k in self.KINDS}
         self.started = {k: 0.0 for k in self.KINDS}    # when one last started (s, unix)
+        self.takeover = None    # {"corp": name, "until": unix time}; kept after it ends, so the next one differs
         try:
             with open(path) as f:
                 saved = json.load(f)
@@ -243,12 +246,15 @@ class Schedule:
                 if isinstance(t, (int, float)):
                     # long overdue (the machine was off): due again a few minutes after login
                     self.due[k] = t if t > now - 600 else now + random.uniform(120, 600)
+            tk = saved.get("takeover")
+            if isinstance(tk, dict) and isinstance(tk.get("corp"), str) and isinstance(tk.get("until"), (int, float)):
+                self.takeover = {"corp": tk["corp"], "until": tk["until"]}
         except (OSError, ValueError, AttributeError):
             pass
 
     def get(self):
         with self.lock:
-            return dict(self.due)
+            return dict(self.due, takeover=self.takeover)
 
     def set(self, kind, at):
         now = time.time()
@@ -256,6 +262,15 @@ class Schedule:
             return False
         with self.lock:
             self.due[kind] = at
+            self._save()
+        return True
+
+    def set_takeover(self, corp, until):
+        now = time.time()
+        if not re.fullmatch(r"[a-z]{1,16}", corp) or not (now - 86400 < until < now + 86400):
+            return False
+        with self.lock:
+            self.takeover = {"corp": corp, "until": until}
             self._save()
         return True
 
@@ -276,7 +291,7 @@ class Schedule:
             os.makedirs(os.path.dirname(self.path), exist_ok=True)
             tmp = self.path + ".tmp"
             with open(tmp, "w") as f:
-                json.dump(self.due, f)
+                json.dump(dict(self.due, takeover=self.takeover), f)
             os.replace(tmp, self.path)
         except OSError as e:
             print(f"schedule not saved: {e!r}", flush=True)
@@ -785,6 +800,13 @@ class Handler(SimpleHTTPRequestHandler):
             q = parse_qs(self.path.partition("?")[2])
             try:
                 ok = self.collector.schedule.set((q.get("kind") or [""])[0], float((q.get("at") or [""])[0]))
+            except ValueError:
+                ok = False
+            self._json(b'{"ok":true}' if ok else b'{"ok":false}')
+        elif path == "/api/takeover":
+            q = parse_qs(self.path.partition("?")[2])
+            try:
+                ok = self.collector.schedule.set_takeover((q.get("corp") or [""])[0], float((q.get("until") or [""])[0]))
             except ValueError:
                 ok = False
             self._json(b'{"ok":true}' if ok else b'{"ok":false}')
