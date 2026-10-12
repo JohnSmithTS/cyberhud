@@ -15,6 +15,7 @@ The snapshot is serialised once per tick, so any number of viewers (one per
 monitor) costs nothing extra.
 """
 
+import configparser
 import ctypes
 import getpass
 import json
@@ -47,6 +48,8 @@ HISTORY_LEN = 180       # samples kept for /api/history
 GPU_STALE = 5.0         # seconds without a GPU sample before its values show as unknown
 DESKTOP_GLITCH_GAP = 300  # Show Desktop plays a minor glitch only if no event started this long ago (s)
 STATE_DIR = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "cyberhud")
+RESKIN = os.environ.get("CYBERHUD_RESKIN", "1") != "0"   # corporate takeovers recolor KDE too (0 = wallpaper only)
+RESKIN_EVERY = 5.0      # seconds between checks whether KDE's colors match the takeover
 
 LOCAL_FS = {"ext2", "ext3", "ext4", "xfs", "btrfs", "f2fs", "zfs", "ntfs", "ntfs3", "fuseblk", "exfat"}
 NET_FS = {"cifs", "smb3", "nfs", "nfs4", "fuse.sshfs"}
@@ -297,6 +300,147 @@ class Schedule:
             print(f"schedule not saved: {e!r}", flush=True)
 
 
+# ---------------------------------------------------------------- corporate takeover: KDE colors
+
+class Reskin:
+    """While a corp has taken the HUD over, KDE wears its colors too: a color scheme
+    (windows, apps) and a Plasma theme (taskbar, popups), generated from the corp's
+    palette. The user's own scheme and theme are saved to disk before the first switch
+    and put back when the takeover ends, or at the next start if the machine went down
+    mid-takeover (the takeover will have ended by then, or carries on if it hasn't)."""
+
+    # bg, accent, second, hot, text, dim: the same palettes as the :root[data-corp] rules in index.html
+    PALETTES = {
+        "arasaka":  ("#070103", "#FF1F35", "#E8EDF2", "#FF7A59", "#FFF2F2", "#6e4049"),
+        "militech": ("#040602", "#F2B10A", "#A9CC5A", "#E8572E", "#EEF3E2", "#5b6648"),
+        "shinra":   ("#010805", "#3DFFA0", "#B9FFE2", "#FF3B3B", "#EEFFF6", "#3d6b58"),
+        "weyland":  ("#070500", "#F5B400", "#74FF82", "#FF7A1A", "#FFF6DC", "#6a5e38"),
+        "tessier":  ("#04030C", "#DCE5FF", "#7EA9FF", "#C58CFF", "#F3F5FF", "#4d5180"),
+    }
+    TEMPLATE = "/usr/share/color-schemes/BreezeDark.colors"
+
+    def __init__(self, schedule):
+        self.schedule = schedule
+        self.state_path = os.path.join(STATE_DIR, "reskin.json")    # {"corp", "scheme", "theme"} while reskinned
+        self.data = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+        threading.Thread(target=self.run, daemon=True).start()
+
+    def run(self):
+        while True:
+            try:
+                self.check()
+            except Exception as e:  # never take the backend down over a theme
+                print(f"reskin failed: {e!r}", flush=True)
+            time.sleep(RESKIN_EVERY)
+
+    def check(self):
+        tk = self.schedule.get()["takeover"]
+        want = tk["corp"] if RESKIN and tk and tk["until"] > time.time() and tk["corp"] in self.PALETTES else None
+        state = self._load()
+        have = state and state.get("corp")
+        if want == have:
+            return
+        if want:
+            if not state:   # first switch: remember what to go back to
+                state = {"scheme": self._read("kdeglobals", "General", "ColorScheme") or "BreezeLight",
+                         "theme": self._read("plasmarc", "Theme", "name") or "default"}
+            name = "CyberHUD" + want.capitalize()
+            self._write_files(want, name)
+            state["corp"] = want
+            self._save(state)       # saved before switching, so a crash mid-switch still restores
+            self._apply(name, "cyberhud-" + want)
+            print(f"reskin: {want}", flush=True)
+        else:
+            self._apply(state["scheme"], state["theme"])
+            os.remove(self.state_path)
+            print(f"reskin: restored {state['scheme']} / {state['theme']}", flush=True)
+
+    @staticmethod
+    def _read(file, group, key):
+        try:
+            return subprocess.run(["kreadconfig5", "--file", file, "--group", group, "--key", key],
+                                  capture_output=True, text=True, timeout=10).stdout.strip()
+        except (OSError, subprocess.TimeoutExpired):
+            return ""
+
+    @staticmethod
+    def _apply(scheme, theme):
+        # either may answer "already set" with a non-zero exit, which is fine
+        for cmd in (["plasma-apply-colorscheme", scheme], ["plasma-apply-desktoptheme", theme]):
+            subprocess.run(cmd, capture_output=True, timeout=30)
+
+    def _load(self):
+        try:
+            with open(self.state_path) as f:
+                st = json.load(f)
+            return st if isinstance(st, dict) and st.get("scheme") and st.get("theme") else None
+        except (OSError, ValueError):
+            return None
+
+    def _save(self, state):
+        os.makedirs(STATE_DIR, exist_ok=True)
+        tmp = self.state_path + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump(state, f)
+        os.replace(tmp, self.state_path)
+
+    def _colors(self, corp, name):
+        rgb = lambda h: tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
+        mix = lambda a, b, t: tuple(round(x + (y - x) * t) for x, y in zip(a, b))
+        fmt = lambda c: ",".join(map(str, c))
+        bg, acc, sec, hot, fg, dim = map(rgb, self.PALETTES[corp])
+        win = mix(mix(bg, acc, .05), (255, 255, 255), .04)      # window chrome: the background, lifted and tinted
+        view, button, alt = mix(bg, acc, .03), mix(win, acc, .06), mix(win, acc, .1)
+        quiet = mix(dim, fg, .35)
+        common = {"ForegroundNormal": fg, "ForegroundInactive": quiet, "ForegroundActive": acc, "ForegroundLink": sec,
+                  "ForegroundVisited": hot, "ForegroundNegative": hot, "ForegroundNeutral": acc, "ForegroundPositive": sec,
+                  "DecorationFocus": acc, "DecorationHover": sec}
+        groups = {
+            "Colors:Window": {"BackgroundNormal": win, "BackgroundAlternate": alt},
+            "Colors:View": {"BackgroundNormal": view, "BackgroundAlternate": win},
+            "Colors:Button": {"BackgroundNormal": button, "BackgroundAlternate": alt},
+            "Colors:Header": {"BackgroundNormal": win, "BackgroundAlternate": alt},
+            "Colors:Header][Inactive": {"BackgroundNormal": view, "BackgroundAlternate": win},
+            "Colors:Tooltip": {"BackgroundNormal": view, "BackgroundAlternate": win},
+            "Colors:Complementary": {"BackgroundNormal": view, "BackgroundAlternate": win},
+            "Colors:Selection": {"BackgroundNormal": acc, "BackgroundAlternate": mix(acc, bg, .4),
+                                 "ForegroundNormal": bg, "ForegroundActive": bg, "ForegroundInactive": mix(bg, acc, .3)},
+        }
+        cp = configparser.ConfigParser(interpolation=None)
+        cp.optionxform = str        # keys are case-sensitive
+        cp.read(self.TEMPLATE)
+        for group, keys in groups.items():
+            if not cp.has_section(group):
+                cp.add_section(group)
+            for k, v in {**common, **keys}.items():
+                cp[group][k] = fmt(v)
+        if not cp.has_section("WM"):
+            cp.add_section("WM")
+        cp["WM"].update({"activeBackground": fmt(win), "activeForeground": fmt(acc), "activeBlend": fmt(acc),
+                         "inactiveBackground": fmt(view), "inactiveForeground": fmt(quiet), "inactiveBlend": fmt(quiet)})
+        if not cp.has_section("General"):
+            cp.add_section("General")
+        for k in [k for k in cp["General"] if k.startswith("Name[")]:   # the template's translated names
+            del cp["General"][k]
+        cp["General"].update({"ColorScheme": name, "Name": f"CyberHUD {corp.capitalize()}"})
+        return cp
+
+    def _write_files(self, corp, name):
+        cp = self._colors(corp, name)
+        theme_dir = os.path.join(self.data, "plasma", "desktoptheme", "cyberhud-" + corp)
+        os.makedirs(theme_dir, exist_ok=True)
+        os.makedirs(os.path.join(self.data, "color-schemes"), exist_ok=True)
+        for path in (os.path.join(self.data, "color-schemes", name + ".colors"), os.path.join(theme_dir, "colors")):
+            with open(path, "w") as f:
+                cp.write(f, space_around_delimiters=False)
+        # a Plasma theme with only colors falls back to Breeze for every graphic
+        meta = {"KPlugin": {"Id": "cyberhud-" + corp, "Name": f"CyberHUD {corp.capitalize()}",
+                            "Description": "CyberHUD corporate takeover colors", "Version": "1.0",
+                            "Authors": [{"Name": "CyberHUD"}]}, "X-Plasma-API": "5.0"}
+        with open(os.path.join(theme_dir, "metadata.json"), "w") as f:
+            json.dump(meta, f, indent=4)
+
+
 # ---------------------------------------------------------------- media (MPRIS)
 
 MPRIS_PREFIX = "org.mpris.MediaPlayer2."
@@ -489,6 +633,7 @@ class Collector:
         self.media = MediaWatcher(self.locker)
         self.schedule = Schedule(os.path.join(STATE_DIR, "schedule.json"))
         self.fullscreen = FullscreenWatcher(self.locker, on_desktop=self.schedule.desktop_shown)
+        self.reskin = Reskin(self.schedule)
         try:    # open pages reload themselves when this changes (i.e. after a reinstall)
             self.page_version = int(os.path.getmtime(os.path.join(WEB_DIR, "index.html")))
         except OSError:

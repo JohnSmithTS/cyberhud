@@ -161,6 +161,7 @@ body.blink-off .panel.crit::before { opacity: .15; }
 /* ---------------------------------------------------------------- random events */
 #event { position: absolute; inset: 0; z-index: 5; display: none; align-items: center; justify-content: center; pointer-events: none; }
 #event.on { display: flex; }
+#event.dim { background: rgba(0, 0, 0, .88); }   /* behind the takeover card, so the machine swap only shows through */
 #host.hacked { font-size: 58px; }
 
 /* terminal box shared by the ICE and Laughing Man events */
@@ -258,10 +259,36 @@ body.blink-off .hex.alt, body:not(.blink-off) .hex:not(.alt) { opacity: .3; }
 .corp-name.long { font-size: 70px; letter-spacing: 8px; }
 .corp-sub { font: 700 30px/1.2 'Orbitron', var(--jp), sans-serif; letter-spacing: 6px; color: var(--bright); margin-bottom: 18px; }
 .corp-text .ev-line { font-size: 31px; letter-spacing: 2px; }
-#corp-mark { position: absolute; inset: 0; z-index: 4; pointer-events: none; display: flex; align-items: center; justify-content: center; opacity: .07; }
-#corp-mark svg { height: 82%; }
-:root.alert #corp-mark { display: none; }
 :root[data-corp] #f-text { display: none; }
+
+/* the corp's workstation: replaces the monitors for the hour. A real red alert brings them back. */
+#corp-desk {
+  display: none; position: absolute; inset: 0; z-index: 3; box-sizing: border-box;
+  padding: 22px 30px var(--reserve-bottom, 58px); flex-direction: column; gap: 14px;
+}
+:root[data-corp]:not(.alert) #corp-desk { display: flex; }
+:root[data-corp]:not(.alert) #stage > :not(#corp-desk):not(#event):not(.toast) { visibility: hidden; }
+.desk-top { display: flex; justify-content: space-between; align-items: center; font-size: 27px; letter-spacing: 3px; color: var(--dim); }
+.desk-top .mtag { --c: var(--yellow); height: 30px; font-size: 18px; line-height: 30px; padding: 0 30px 0 18px; }
+.desk-top b { color: var(--yellow); font-weight: normal; }
+.desk-hero { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 90px; }
+.desk-hero svg { width: 430px; height: 430px; flex: none; filter: drop-shadow(0 0 34px var(--glow)); }
+.desk-id { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.desk-name { font: 900 136px/1 'Orbitron', sans-serif; letter-spacing: 18px; color: var(--yellow); text-shadow: -3px 0 var(--magenta), 3px 0 var(--cyan); white-space: nowrap; }
+.desk-name.long { font-size: 88px; letter-spacing: 10px; }
+.desk-sub { font: 700 32px/1.2 'Orbitron', var(--jp), sans-serif; letter-spacing: 7px; color: var(--bright); }
+.desk-clock { margin-top: 26px; font: 700 96px/1 'Orbitron', sans-serif; letter-spacing: 6px; color: var(--cyan); text-shadow: 0 0 14px var(--glow); }
+.desk-clock i { display: inline-block; width: var(--dw, .8em); text-align: center; font-style: normal; }
+.desk-low { display: grid; grid-template-columns: 1fr 1.25fr; gap: 16px; height: 300px; }
+.desk-low .panel { gap: 10px; }
+.desk-low .kv { font-size: 30px; }
+.desk-low .kv label { min-width: 215px; }
+.desk-low .kv em { font-size: 30px; }
+.desk-low .bar { height: 14px; }
+.desk-feed { display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; flex: 1; min-height: 0; overflow: hidden; font-size: 27px; letter-spacing: 1px; }
+.desk-feed .ev-line:last-child { color: var(--bright); }
+.desk-foot { font-size: 28px; letter-spacing: 2px; color: var(--cyan); padding: 0 4px; }
+.desk-foot i { font-style: normal; color: var(--yellow); }
 
 .hazard {
   height: 10px;
@@ -480,7 +507,7 @@ footer { display: flex; justify-content: space-between; font-size: 28px; letter-
     <div class="status">UPTIME <b id="uptime">--</b> // SYS.INTEGRITY <b id="integrity">--.-%</b> // ICE <b id="ice">ONLINE</b></div>
   </footer>
 
-  <div id="corp-mark"></div>
+  <div id="corp-desk"></div>
   <div id="event"></div>
 </div>
 
@@ -807,16 +834,18 @@ function resumeBlinkers() { for (const b of blinkers) if (b.parked) b.start(); }
 /* ============================================================
    Clock
    ============================================================ */
-let clockCells = [];
-function buildClock() {
-  const c = $('clock');
+let clockCells = [], deskCells = [];
+function buildClock() { clockCells = digitCells($('clock')); }
+/* fill a clock element with six digit cells; returns them */
+function digitCells(c) {
   c.innerHTML = '<i>0</i><i>0</i>:<i>0</i><i>0</i>:<i>0</i><i>0</i>';
-  clockCells = [...c.querySelectorAll('i')];
+  const cells = [...c.querySelectorAll('i')];
   const st = getComputedStyle(c), ctx = document.createElement('canvas').getContext('2d');
   ctx.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
   let w = 0;
   for (const ch of '0123456789') w = Math.max(w, ctx.measureText(ch).width);
   c.style.setProperty('--dw', Math.ceil(w + (parseFloat(st.letterSpacing) || 0)) + 'px');
+  return cells;
 }
 const DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 /* One tick every half second, aligned to the wall clock, drives the clock and the shared
@@ -828,11 +857,13 @@ function tick() {
     document.body.classList.toggle('blink-off', d.getMilliseconds() >= 500);
     const t = pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds());
     clockCells.forEach((el, i) => setText(el, t[i]));
+    deskCells.forEach((el, i) => setText(el, t[i]));
     const date = `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}`;
     const key = DAYS[d.getDay()] + date;
     if (cache.get('date') !== key) { cache.set('date', key); $('date').innerHTML = `<b>${DAYS[d.getDay()]}</b> // ${date} // ${(CORPS[document.documentElement.dataset.corp] || {}).time || 'NIGHT CITY TIME'}`; }
   }
   eventTick();
+  deskTick();
   setTimeout(tick, 500 - d.getMilliseconds() % 500 + 5);
 }
 
@@ -881,7 +912,7 @@ function renderProcs(id, rows, kind) {
   const items = $(id).children;
   for (let i = 0; i < 5; i++) {
     const li = items[i], p = rows[i];
-    li.style.visibility = p ? 'visible' : 'hidden';
+    li.style.visibility = p ? '' : 'hidden';   // '' rather than 'visible', so a hidden HUD (corp takeover) hides it too
     if (!p) continue;
     setText(li.querySelector('.nm'), p.name);
     setText(li.querySelector('.pid span'), String(p.pid));
@@ -1061,6 +1092,7 @@ function eventTick() {      // called from tick(), twice a second
   }
   const kind = now >= ev.nextCorp ? 'corp' : now >= ev.next ? 'major' : now >= ev.nextMinor ? 'minor' : null;
   if (!kind) return;
+  if (kind !== 'corp' && corpNow()) return;   // the corp's machine has none of the HUD's glitches: they wait for the handback
   if (!eventOk()) { logEvent(kind, '', 'postponed', whyNot()); scheduleEvent(kind, CONFIG.events.retryMin); return; }
   if (kind === 'corp') return runEvent('corp', 'takeover');
   const pool = kind === 'major' ? EVENTS : MINOR, want = CONFIG.events.preview;
@@ -1250,6 +1282,10 @@ const EVENTS = {
    ============================================================ */
 const CORPS = {
   arasaka: {
+    desk: { os: 'ARASAKA OS 7.2', id: 'A', clearance: 'LEVEL 2 // PROBATIONARY', metric: 'LOYALTY', status: 'UNDER OBSERVATION',
+      notes: ['all cyberware must be registered with corporate security', 'saburo arasaka thanks you for your continued loyalty',
+        'unauthorized netrunning on this deck is grounds for termination', 'your productivity is under review',
+        'daily loyalty affirmation: COMPLETE', 'counterintelligence reminds you: walls have ears'] },
     name: 'ARASAKA', sub: 'ARASAKA CORPORATION // 荒坂', time: 'ARASAKA STANDARD TIME',
     prompt: '> this deck is arasaka property. comply',
     lines: ['> node annexed by arasaka counterintelligence', '> all netrunner activity on this deck is now logged', '"loyalty is rewarded. disloyalty is remembered."'],
@@ -1259,6 +1295,10 @@ const CORPS = {
       <path d="M24 108 H176 L170 122 H30 Z"/></g></svg>`,
   },
   militech: {
+    desk: { os: 'MILITECH TACNET 4', id: 'M', clearance: 'E-3 // PRIVATE FIRST CLASS', metric: 'READINESS', status: 'ON STANDBY',
+      notes: ['ordnance inventory reconciled: 0 discrepancies', 'weapons qualification due in 3 days',
+        'smartgun links must be recalibrated weekly', 'requisition 4471-B approved',
+        'see something? report it. militech is listening', 'perimeter drones: all units reporting'] },
     name: 'MILITECH', sub: 'MILITECH INTERNATIONAL ARMAMENTS', time: 'MILITECH ZULU TIME',
     prompt: '> militech thanks you for your service',
     lines: ['> node requisitioned under emergency protocol', '> threat assessment of owner: NEGLIGIBLE', '"when diplomacy fails."'],
@@ -1268,6 +1308,10 @@ const CORPS = {
       <path d="M72 150 H128 L100 166 Z"/></g></svg>`,
   },
   shinra: {
+    desk: { os: 'SHINRA MAKO NET', id: 'S', clearance: 'GRADE C // SECTOR 7 MAINTENANCE', metric: 'MAKO QUOTA', status: 'WATCHED BY THE TURKS',
+      notes: ['reactor no. 1 output: nominal', 'the plate above sector 7 is perfectly safe',
+        'avalanche activity reported. stay vigilant', 'the president will address midgar at 19:00',
+        'soldier recruitment open at your nearest shinra office', 'jenova project: access denied'] },
     name: 'SHINRA', sub: 'SHINRA ELECTRIC POWER COMPANY // 神羅', time: 'MIDGAR TIME',
     prompt: '> midgar never sleeps. neither does shinra',
     lines: ['> mako reactor output rerouted to this node', '> soldier 1st class dispatched to your location', '"for a brighter, mako-powered tomorrow."'],
@@ -1277,6 +1321,10 @@ const CORPS = {
       <text x="100" y="117" text-anchor="middle" font-family="Noto Serif CJK JP, Noto Serif JP, serif" font-weight="900" font-size="46" fill="#FFF">神羅</text></svg>`,
   },
   weyland: {
+    desk: { os: 'MU-TH-UR 6000', id: 'WY', clearance: 'CONTRACT CREW // NON-ESSENTIAL', metric: 'EXPENDABILITY', status: 'PRIORITY ONE PENDING',
+      notes: ['signal of unknown origin intercepted', 'science officer has full authority',
+        'all other considerations secondary', 'hypersleep is not a vacation',
+        'the company thanks you for your sacrifice', 'return of organism for analysis: PRIORITY ONE'] },
     name: 'WEYLAND-YUTANI', sub: 'WEYLAND-YUTANI CORP // ウェイランド・ユタニ', time: 'COMPANY TIME',
     prompt: '> building better worlds',
     lines: ['> MU-TH-UR 6000 interface established', '> special order 937: crew expendable', '"building better worlds."'],
@@ -1285,6 +1333,10 @@ const CORPS = {
       <path d="M30 40 H170 L164 48 H36 Z"/></g></svg>`,
   },
   tessier: {
+    desk: { os: 'STRAYLIGHT // T-A CORE', id: 'TA', clearance: 'GUEST OF THE FAMILY', metric: 'ICE INTEGRITY', status: 'THE HOUSE IS LISTENING',
+      notes: ['the dixie flatline construct is available for consultation', 'freeside orbit stable // spindle rotation nominal',
+        'the family is in cold sleep. do not disturb', 'there is a door open in the ice',
+        'an artificial intelligence would like a word', 'the head is speaking again'] },
     name: 'TESSIER-ASHPOOL', sub: 'TESSIER-ASHPOOL S.A. // VILLA STRAYLIGHT', time: 'FREESIDE ORBIT TIME',
     prompt: '> wintermute is watching',
     lines: ['> wintermute has opened a door', '> uplink: freeside high orbit // straylight', '"the sky above the port was the color of television."'],
@@ -1310,10 +1362,70 @@ function applyCorp(name) {
   if (!c) name = null;
   if ((root.dataset.corp || null) === name) return;
   if (name) root.dataset.corp = name; else delete root.dataset.corp;
-  $('corp-mark').innerHTML = c ? c.svg : '';
+  buildDesk(c);
   setText('f-corp', c ? c.prompt : '');
   cache.delete('date');   // the next tick() shows the corp's time
   loadColors();           // graphs and rain pick the new palette up on their next draw
+}
+
+/* the corp's workstation, shown in place of the monitors */
+const desk = { metric: 0, nextNote: 0, nextMetric: 0 };
+function buildDesk(c) {
+  const box = $('corp-desk');
+  deskCells = [];
+  if (!c) { box.replaceChildren(); return; }
+  const d = c.desk, user = (lastStats && lastStats.user) || 'user';
+  let h = 7; for (const ch of user + c.name) h = (h * 31 + ch.charCodeAt(0)) % 99991;   // a stable employee number
+  box.innerHTML = `
+    <div class="desk-top"><span class="mtag"></span><span><b>TERMINAL ${(h % 4096).toString(16).toUpperCase().padStart(3, '0')}</b> // SECURE SESSION</span></div>
+    <div class="hazard"></div>
+    <div class="desk-hero">${c.svg}<div class="desk-id"><div class="desk-name${c.name.length > 9 ? ' long' : ''}"></div><div class="desk-sub"></div><div class="desk-clock"></div></div></div>
+    <div class="desk-low">
+      <section class="panel yellow"><div class="tag">EMPLOYEE RECORD</div>
+        <div class="kv"><label>EMPLOYEE</label><span class="d-emp"></span></div>
+        <div class="kv"><label>CLEARANCE</label><span class="d-clr"></span></div>
+        <div class="kv"><label class="d-mlabel"></label><span><div class="bar"><s></s></div></span><em class="d-metric"></em></div>
+        <div class="kv"><label>STATUS</label><span class="d-status"></span></div>
+      </section>
+      <section class="panel cyan"><div class="tag">CORPORATE NOTICES</div><div class="desk-feed"></div></section>
+    </div>
+    <div class="desk-foot"><span class="d-prompt"></span><i class="blink">_</i></div>`;
+  const q = sel => box.querySelector(sel);
+  q('.mtag').textContent = d.os;
+  q('.desk-name').textContent = c.name;
+  q('.desk-sub').textContent = c.sub;
+  q('.d-emp').textContent = `${user} // #${d.id}-${String(h).padStart(5, '0')}`;
+  q('.d-clr').textContent = d.clearance;
+  q('.d-mlabel').textContent = d.metric;
+  q('.d-status').innerHTML = '<span class="blink" style="color:var(--magenta)">●</span> ';
+  q('.d-status').append(d.status);
+  q('.d-prompt').textContent = c.prompt;
+  deskCells = digitCells(q('.desk-clock'));
+  desk.metric = rnd(62, 94); desk.nextMetric = 0;
+  desk.nextNote = 0; desk.notes = [...d.notes].sort(() => Math.random() - .5); desk.ni = 0;
+}
+
+/* keep the workstation alive: the metric drifts, a notice comes in now and then */
+const plainWait = ms => new Promise(r => setTimeout(r, ms));
+function deskTick() {
+  const box = $('corp-desk');
+  if (!deskCells.length || !shouldAnimate() || alertState.on) return;
+  const now = Date.now();
+  if (now >= desk.nextMetric) {
+    desk.nextMetric = now + rnd(2500, 6000);
+    desk.metric = Math.max(41, Math.min(99.4, desk.metric + rnd(-1.6, 1.4)));
+    setBar(box.querySelector('.desk-low .bar'), desk.metric);
+    setText(box.querySelector('.d-metric'), desk.metric.toFixed(1) + '%');
+  }
+  if (now >= desk.nextNote) {
+    const feed = box.querySelector('.desk-feed');
+    // a few are already waiting when the machine comes up, then one at a time
+    for (let n = desk.nextNote ? 1 : 5; n > 0; n--) {
+      typeLine(feed, '> ' + desk.notes[desk.ni++ % desk.notes.length], 'dim', plainWait);
+      while (feed.children.length > 6) feed.firstChild.remove();
+    }
+    desk.nextNote = now + rnd(15000, 35000);
+  }
 }
 
 function setTakeover(state) {
@@ -1363,6 +1475,7 @@ const TAKEOVER = {
 
     // the corp's card slams in, the HUD flickers between owners and settles on the new one
     box.replaceChildren();
+    box.classList.add('dim');
     const card = document.createElement('div');
     card.className = 'corp-card';
     card.style.setProperty('--cc', c.color); card.style.setProperty('--cg', rgba(c.color, .55));

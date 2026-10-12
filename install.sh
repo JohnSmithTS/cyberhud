@@ -85,6 +85,7 @@ StartLimitBurst=5
 [Service]
 ExecStart="$PY" "$DEST/backend/cyberhud_server.py"
 Environment=CYBERHUD_PORT=$PORT
+Environment=CYBERHUD_RESKIN=${CYBERHUD_RESKIN:-1}
 Environment=PYTHONUNBUFFERED=1
 Restart=on-failure
 RestartSec=3

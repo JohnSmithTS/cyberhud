@@ -43,6 +43,18 @@ rm -f "$UNIT"
 systemctl --user daemon-reload
 systemctl --user reset-failed cyberhud.service >/dev/null 2>&1 || true
 
+# ---------------------------------------------------------------- KDE colors (after the service stops, so it can't switch them again)
+RESKIN="$STATE_DIR/reskin.json"
+if [ -f "$RESKIN" ] && read -r SCHEME THEME < <(python3 -c 'import json,sys; s=json.load(open(sys.argv[1])); print(s["scheme"], s["theme"])' "$RESKIN" 2>/dev/null); then
+    say "A corporate takeover is on: restoring color scheme $SCHEME and Plasma theme $THEME"
+    plasma-apply-colorscheme "$SCHEME" >/dev/null 2>&1 || true
+    plasma-apply-desktoptheme "$THEME" >/dev/null 2>&1 || true
+    rm -f "$RESKIN"
+fi
+DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
+rm -f "$DATA"/color-schemes/CyberHUD*.colors
+rm -rf "$DATA"/plasma/desktoptheme/cyberhud-*
+
 # ---------------------------------------------------------------- plugin and files
 say "Removing Plasma wallpaper plugin"
 kpackagetool5 --type Plasma/Wallpaper --remove "$PLUGIN_ID" >/dev/null 2>&1 || true

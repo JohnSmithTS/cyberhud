@@ -125,10 +125,21 @@ The gap between glitches is `CONFIG.events.minorEveryMin`.
 ### Corporate takeover
 
 Once a day, at a random time between 09:00 and 23:00, a corp makes a hostile takeover of the
-HUD. A buyout runs, the corp's logo card slams in, the HUD flickers between owners and settles
-on the corp's colors. The logo stays faintly over the HUD, and the clock and footer carry its
-time and slogan. After an hour the lease expires and the HUD flickers back to normal. It is
-never the same corp two days running.
+machine. A buyout runs, the corp's logo card slams in, and the screen flickers between owners
+until the system monitors are gone and the corp's workstation has taken their place: its logo,
+clock, an employee record for you (clearance, a drifting loyalty-style metric, status) and a
+feed of corporate notices. KDE goes with it: the backend switches the color scheme (windows,
+apps) and the Plasma theme (taskbar, popups) to the corp's colors. After an hour the lease
+expires, the monitors come back and KDE gets your own scheme and theme back. It is never the
+same corp two days running. A real red alert brings the monitors back at once, and the minor
+glitches and major events wait until the corp has gone.
+
+Your color scheme and Plasma theme are saved in `~/.local/state/cyberhud/reskin.json` before
+the first switch. If the machine goes down mid-takeover they are restored the next time the
+backend starts (once the hour is over), and `uninstall.sh` restores them too. Changes you make
+to either during the hour are overwritten when it ends. Apps that ignore KDE colors (Chrome,
+Discord and other Electron or GTK apps) keep their own. To keep takeovers on the wallpaper
+only, install with `CYBERHUD_RESKIN=0 ./install.sh`.
 
 | Corp | Preview |
 |---|---|
