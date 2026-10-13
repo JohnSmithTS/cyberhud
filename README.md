@@ -136,10 +136,15 @@ glitches and major events wait until the corp has gone.
 
 Your color scheme and Plasma theme are saved in `~/.local/state/cyberhud/reskin.json` before
 the first switch. If the machine goes down mid-takeover they are restored the next time the
-backend starts (once the hour is over), and `uninstall.sh` restores them too. Changes you make
-to either during the hour are overwritten when it ends. Apps that ignore KDE colors (Chrome,
-Discord and other Electron or GTK apps) keep their own. To keep takeovers on the wallpaper
-only, install with `CYBERHUD_RESKIN=0 ./install.sh`.
+backend starts (once the hour is over), and `uninstall.sh` restores them too. The record is
+only dropped once KDE reads back as restored; until then the backend retries every 5 seconds,
+and `uninstall.sh` keeps it and says so. A copy of your own scheme and theme stays in
+`reskin-user.json`, so a takeover never mistakes a CyberHUD scheme for yours. Logging out
+mid-takeover leaves the corp colors (login and lock screens included) until the next login
+after the hour. Changes you make to either during the hour are overwritten when it ends. Apps
+that ignore KDE colors (Chrome, Discord and other Electron or GTK apps) keep their own. To keep
+takeovers on the wallpaper only, install with `CYBERHUD_RESKIN=0 ./install.sh`; later installs
+keep that choice until you pass `CYBERHUD_RESKIN=1`.
 
 | Corp | Preview |
 |---|---|

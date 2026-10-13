@@ -11,6 +11,14 @@ DEST="$HOME/.local/share/cyberhud"
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/cyberhud"
 UNIT_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 UNIT="$UNIT_DIR/cyberhud.service"
+# KDE reskin during takeovers: as asked, else as the last install left it, else on
+if [ -z "${CYBERHUD_RESKIN:-}" ] && [ -f "$UNIT" ]; then
+    CYBERHUD_RESKIN="$(sed -n 's/^Environment=CYBERHUD_RESKIN=//p' "$UNIT" | tail -n1)"
+fi
+case "${CYBERHUD_RESKIN:-1}" in
+    0|1) RESKIN="${CYBERHUD_RESKIN:-1}" ;;
+    *) echo "CYBERHUD_RESKIN must be 0 or 1, not '$CYBERHUD_RESKIN'" >&2; exit 1 ;;
+esac
 APPLETSRC="${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc"
 
 say()  { printf '\033[1;36m==>\033[0m %s\n' "$*"; }
@@ -85,7 +93,7 @@ StartLimitBurst=5
 [Service]
 ExecStart="$PY" "$DEST/backend/cyberhud_server.py"
 Environment=CYBERHUD_PORT=$PORT
-Environment=CYBERHUD_RESKIN=${CYBERHUD_RESKIN:-1}
+Environment=CYBERHUD_RESKIN=$RESKIN
 Environment=PYTHONUNBUFFERED=1
 Restart=on-failure
 RestartSec=3

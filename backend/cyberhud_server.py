@@ -9,7 +9,7 @@ dashboard page, on 127.0.0.1 only:
     GET /api/history   -> recent history for pre-filling the graphs
     GET /api/event     -> the page reports an event starting or being postponed (logged)
     GET /api/schedule  -> the page sets when the next event of a kind is due (kept on disk)
-    GET /api/takeover  -> the page sets which corp has taken the HUD over, and until when (kept on disk)
+    POST /api/takeover -> the page sets which corp has taken the HUD over, and until when (kept on disk)
 
 The snapshot is serialised once per tick, so any number of viewers (one per
 monitor) costs nothing extra.
@@ -49,7 +49,7 @@ GPU_STALE = 5.0         # seconds without a GPU sample before its values show as
 DESKTOP_GLITCH_GAP = 300  # Show Desktop plays a minor glitch only if no event started this long ago (s)
 STATE_DIR = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "cyberhud")
 RESKIN = os.environ.get("CYBERHUD_RESKIN", "1") != "0"   # corporate takeovers recolor KDE too (0 = wallpaper only)
-RESKIN_EVERY = 5.0      # seconds between checks whether KDE's colors match the takeover
+RESKIN_EVERY = 5.0      # seconds between checks whether a takeover started or ended (and retries of a restore)
 
 LOCAL_FS = {"ext2", "ext3", "ext4", "xfs", "btrfs", "f2fs", "zfs", "ntfs", "ntfs3", "fuseblk", "exfat"}
 NET_FS = {"cifs", "smb3", "nfs", "nfs4", "fuse.sshfs"}
@@ -322,6 +322,8 @@ class Reskin:
     def __init__(self, schedule):
         self.schedule = schedule
         self.state_path = os.path.join(STATE_DIR, "reskin.json")    # {"corp", "scheme", "theme"} while reskinned
+        self.user_path = os.path.join(STATE_DIR, "reskin-user.json")    # {"scheme", "theme"}: the user's own, last seen
+        self.restore_failed = False
         self.data = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
         threading.Thread(target=self.run, daemon=True).start()
 
@@ -342,8 +344,9 @@ class Reskin:
             return
         if want:
             if not state:   # first switch: remember what to go back to
-                state = {"scheme": self._read("kdeglobals", "General", "ColorScheme") or "BreezeLight",
-                         "theme": self._read("plasmarc", "Theme", "name") or "default"}
+                state = self._users_own()
+                if not state:
+                    return  # can't tell what the user's theme is: no reskin (tried again next check)
             name = "CyberHUD" + want.capitalize()
             self._write_files(want, name)
             state["corp"] = want
@@ -352,37 +355,79 @@ class Reskin:
             print(f"reskin: {want}", flush=True)
         else:
             self._apply(state["scheme"], state["theme"])
-            os.remove(self.state_path)
-            print(f"reskin: restored {state['scheme']} / {state['theme']}", flush=True)
+            # the record is only dropped once KDE really has the user's theme back; otherwise
+            # it stays, and the next check tries again (e.g. at login, before Plasma is up)
+            if self._current() == (state["scheme"], state["theme"]):
+                os.remove(self.state_path)
+                self.restore_failed = False
+                print(f"reskin: restored {state['scheme']} / {state['theme']}", flush=True)
+            elif not self.restore_failed:
+                self.restore_failed = True
+                print(f"reskin: restoring {state['scheme']} / {state['theme']} not confirmed yet, retrying", flush=True)
+
+    @staticmethod
+    def ours(scheme, theme):
+        return scheme.startswith("CyberHUD") or theme.startswith("cyberhud-")
+
+    def _users_own(self):
+        """The user's own scheme and theme: what KDE has now, unless that is one of ours
+        (a record lost mid-takeover), in which case the last one seen. None if unknown."""
+        cur = self._current()
+        if cur is None:
+            print("reskin: could not read KDE's current scheme/theme, skipping", flush=True)
+            return None
+        if not self.ours(*cur):
+            self._save({"scheme": cur[0], "theme": cur[1]}, self.user_path)    # last known good, never deleted
+            return {"scheme": cur[0], "theme": cur[1]}
+        last = self._load(self.user_path)
+        if last and not self.ours(last["scheme"], last["theme"]):
+            return {"scheme": last["scheme"], "theme": last["theme"]}
+        print(f"reskin: KDE is on {cur[0]} / {cur[1]} and the user's own is unknown, skipping", flush=True)
+        return None
+
+    def _current(self):
+        """(scheme, theme) KDE has now, with KDE's defaults for unset keys; None if unreadable."""
+        scheme = self._read("kdeglobals", "General", "ColorScheme")
+        theme = self._read("plasmarc", "Theme", "name")
+        if scheme is None or theme is None:
+            return None
+        return scheme or "BreezeLight", theme or "default"
 
     @staticmethod
     def _read(file, group, key):
+        """The value ("" if unset), or None if kreadconfig5 couldn't be run."""
         try:
-            return subprocess.run(["kreadconfig5", "--file", file, "--group", group, "--key", key],
-                                  capture_output=True, text=True, timeout=10).stdout.strip()
+            r = subprocess.run(["kreadconfig5", "--file", file, "--group", group, "--key", key],
+                               capture_output=True, text=True, timeout=10)
         except (OSError, subprocess.TimeoutExpired):
-            return ""
+            return None
+        return r.stdout.strip() if r.returncode == 0 else None
 
     @staticmethod
     def _apply(scheme, theme):
-        # either may answer "already set" with a non-zero exit, which is fine
+        # either may answer "already set" with a non-zero exit, so success is checked by reading back
         for cmd in (["plasma-apply-colorscheme", scheme], ["plasma-apply-desktoptheme", theme]):
-            subprocess.run(cmd, capture_output=True, timeout=30)
+            try:
+                subprocess.run(cmd, capture_output=True, timeout=30)
+            except (OSError, subprocess.TimeoutExpired) as e:
+                print(f"reskin: {cmd[0]} failed: {e!r}", flush=True)
 
-    def _load(self):
+    def _load(self, path=None):
         try:
-            with open(self.state_path) as f:
+            with open(path or self.state_path) as f:
                 st = json.load(f)
-            return st if isinstance(st, dict) and st.get("scheme") and st.get("theme") else None
+            ok = isinstance(st, dict) and all(isinstance(st.get(k), str) and st[k] for k in ("scheme", "theme"))
+            return st if ok else None
         except (OSError, ValueError):
             return None
 
-    def _save(self, state):
+    def _save(self, state, path=None):
+        path = path or self.state_path
         os.makedirs(STATE_DIR, exist_ok=True)
-        tmp = self.state_path + ".tmp"
+        tmp = path + ".tmp"
         with open(tmp, "w") as f:
             json.dump(state, f)
-        os.replace(tmp, self.state_path)
+        os.replace(tmp, path)
 
     def _colors(self, corp, name):
         rgb = lambda h: tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
@@ -408,7 +453,8 @@ class Reskin:
         }
         cp = configparser.ConfigParser(interpolation=None)
         cp.optionxform = str        # keys are case-sensitive
-        cp.read(self.TEMPLATE)
+        if not cp.read(self.TEMPLATE):
+            print(f"reskin: {self.TEMPLATE} missing, the scheme only has CyberHUD's own colors", flush=True)
         for group, keys in groups.items():
             if not cp.has_section(group):
                 cp.add_section(group)
@@ -948,7 +994,22 @@ class Handler(SimpleHTTPRequestHandler):
             except ValueError:
                 ok = False
             self._json(b'{"ok":true}' if ok else b'{"ok":false}')
-        elif path == "/api/takeover":
+        else:
+            super().do_GET()
+
+    def do_POST(self):
+        # Only the dashboard itself may change state that reaches past the wallpaper (a takeover
+        # reskins KDE): a POST from any other page carries that page's Origin.
+        origin = self.headers.get("Origin")
+        if not self._host_ok() or (origin is not None and origin not in (
+                f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}")):
+            self.send_error(403)
+            return
+        if self.headers.get("Content-Length", "0") != "0":   # parameters go in the query string
+            self.send_error(400)
+            return
+        path = self.path.split("?", 1)[0]
+        if path == "/api/takeover":
             q = parse_qs(self.path.partition("?")[2])
             try:
                 ok = self.collector.schedule.set_takeover((q.get("corp") or [""])[0], float((q.get("until") or [""])[0]))
@@ -956,7 +1017,7 @@ class Handler(SimpleHTTPRequestHandler):
                 ok = False
             self._json(b'{"ok":true}' if ok else b'{"ok":false}')
         else:
-            super().do_GET()
+            self.send_error(404)
 
     def do_HEAD(self):
         self.send_error(405)

@@ -1375,6 +1375,7 @@ function buildDesk(c) {
   deskCells = [];
   if (!c) { box.replaceChildren(); return; }
   const d = c.desk, user = (lastStats && lastStats.user) || 'user';
+  desk.user = user;
   let h = 7; for (const ch of user + c.name) h = (h * 31 + ch.charCodeAt(0)) % 99991;   // a stable employee number
   box.innerHTML = `
     <div class="desk-top"><span class="mtag"></span><span><b>TERMINAL ${(h % 4096).toString(16).toUpperCase().padStart(3, '0')}</b> // SECURE SESSION</span></div>
@@ -1431,7 +1432,7 @@ function deskTick() {
 function setTakeover(state) {
   corp.state = state;
   applyCorp(corpNow());
-  if (!corp.local && !CONFIG.mock) fetch(`/api/takeover?corp=${state.corp}&until=${state.until / 1000}`, { cache: 'no-store' }).catch(() => {});
+  if (!corp.local && !CONFIG.mock) fetch(`/api/takeover?corp=${state.corp}&until=${state.until / 1000}`, { method: 'POST', cache: 'no-store' }).catch(() => {});
 }
 
 /* take the backend's takeover (another screen took over, or a reload mid-takeover) */
@@ -1543,6 +1544,8 @@ function render(d, staggered = false) {
   };
   lastStats = d;
   if (!ev.override.host) setHost(hostLabel(d));
+  // a desk built before the first stats arrived (page loaded mid-takeover) has a placeholder name
+  if (CORPS[document.documentElement.dataset.corp] && desk.user !== d.user) buildDesk(CORPS[document.documentElement.dataset.corp]);
   setText('node', `${d.user}@${d.host.toLowerCase()}`);
   setText('f-user', d.user);
   at('media', () => renderMedia(d.media));

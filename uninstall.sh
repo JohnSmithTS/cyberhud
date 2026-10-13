@@ -45,23 +45,39 @@ systemctl --user reset-failed cyberhud.service >/dev/null 2>&1 || true
 
 # ---------------------------------------------------------------- KDE colors (after the service stops, so it can't switch them again)
 RESKIN="$STATE_DIR/reskin.json"
-if [ -f "$RESKIN" ] && read -r SCHEME THEME < <(python3 -c 'import json,sys; s=json.load(open(sys.argv[1])); print(s["scheme"], s["theme"])' "$RESKIN" 2>/dev/null); then
+DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
+COLORS_OK=1
+if [ -f "$RESKIN" ] && mapfile -t SAVED_LOOK < <(python3 -c 'import json,sys; s=json.load(open(sys.argv[1])); print(s["scheme"]); print(s["theme"])' "$RESKIN" 2>/dev/null) \
+        && [ "${#SAVED_LOOK[@]}" = 2 ]; then
+    SCHEME="${SAVED_LOOK[0]}" THEME="${SAVED_LOOK[1]}"
     say "A corporate takeover is on: restoring color scheme $SCHEME and Plasma theme $THEME"
     plasma-apply-colorscheme "$SCHEME" >/dev/null 2>&1 || true
     plasma-apply-desktoptheme "$THEME" >/dev/null 2>&1 || true
-    rm -f "$RESKIN"
+    # the apply commands' exit codes can't be trusted ("already set" fails too), so read back
+    if NOW_SCHEME="$(kreadconfig5 --file kdeglobals --group General --key ColorScheme 2>/dev/null)" \
+            && NOW_THEME="$(kreadconfig5 --file plasmarc --group Theme --key name 2>/dev/null)" \
+            && [ "${NOW_SCHEME:-BreezeLight}" = "$SCHEME" ] && [ "${NOW_THEME:-default}" = "$THEME" ]; then
+        rm -f "$RESKIN"
+    else
+        COLORS_OK=0
+    fi
 fi
-DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
-rm -f "$DATA"/color-schemes/CyberHUD*.colors
-rm -rf "$DATA"/plasma/desktoptheme/cyberhud-*
+if [ "$COLORS_OK" = 1 ]; then
+    rm -f "$DATA"/color-schemes/CyberHUD*.colors
+    rm -rf "$DATA"/plasma/desktoptheme/cyberhud-*
+fi
 
 # ---------------------------------------------------------------- plugin and files
 say "Removing Plasma wallpaper plugin"
 kpackagetool5 --type Plasma/Wallpaper --remove "$PLUGIN_ID" >/dev/null 2>&1 || true
 
 rm -rf "$DEST"
+if [ "$COLORS_OK" = 0 ]; then
+    say "Could not confirm KDE is back on $SCHEME / $THEME, so the takeover colors and $RESKIN are kept."
+    say "Run this script again once Plasma is up, or pick your color scheme and Plasma theme in System Settings."
+fi
 if [ "$RESTORED" = 1 ]; then
-    rm -rf "$STATE_DIR"
+    [ "$COLORS_OK" = 1 ] && rm -rf "$STATE_DIR"
     say "CyberHUD removed and previous wallpaper restored."
 else
     say "CyberHUD removed, but plasmashell could not be reached to restore the wallpaper."
