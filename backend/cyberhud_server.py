@@ -22,6 +22,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -306,8 +307,9 @@ class Reskin:
     """While a corp has taken the HUD over, KDE wears its colors too: a color scheme
     (windows, apps) and a Plasma theme (taskbar, popups), generated from the corp's
     palette. The user's own scheme and theme are saved to disk before the first switch
-    and put back when the takeover ends, or at the next start if the machine went down
-    mid-takeover (the takeover will have ended by then, or carries on if it hasn't)."""
+    and put back when the takeover ends, when the backend stops (logout, reinstall; it
+    takes over again on the next start if the hour isn't over), or at the next start if
+    the machine went down mid-takeover."""
 
     # bg, accent, second, hot, text, dim: the same palettes as the :root[data-corp] rules in index.html
     PALETTES = {
@@ -324,13 +326,18 @@ class Reskin:
         self.state_path = os.path.join(STATE_DIR, "reskin.json")    # {"corp", "scheme", "theme"} while reskinned
         self.user_path = os.path.join(STATE_DIR, "reskin-user.json")    # {"scheme", "theme"}: the user's own, last seen
         self.restore_failed = False
+        self.lock = threading.Lock()    # a check and the restore at shutdown never overlap
+        self.stopped = False
         self.data = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
         threading.Thread(target=self.run, daemon=True).start()
 
     def run(self):
         while True:
             try:
-                self.check()
+                with self.lock:
+                    if self.stopped:
+                        return
+                    self.check()
             except Exception as e:  # never take the backend down over a theme
                 print(f"reskin failed: {e!r}", flush=True)
             time.sleep(RESKIN_EVERY)
@@ -354,16 +361,30 @@ class Reskin:
             self._apply(name, "cyberhud-" + want)
             print(f"reskin: {want}", flush=True)
         else:
-            self._apply(state["scheme"], state["theme"])
-            # the record is only dropped once KDE really has the user's theme back; otherwise
-            # it stays, and the next check tries again (e.g. at login, before Plasma is up)
-            if self._current() == (state["scheme"], state["theme"]):
-                os.remove(self.state_path)
-                self.restore_failed = False
-                print(f"reskin: restored {state['scheme']} / {state['theme']}", flush=True)
-            elif not self.restore_failed:
-                self.restore_failed = True
-                print(f"reskin: restoring {state['scheme']} / {state['theme']} not confirmed yet, retrying", flush=True)
+            self._restore(state)
+
+    def stop(self):
+        """At shutdown (logout, reinstall): give the user their own colors back, so the
+        login and lock screens aren't left in a corp's. No more checks after this."""
+        with self.lock:
+            self.stopped = True
+            state = self._load()
+            if state and not self._restore(state):
+                print("reskin: kept the record, the next start restores it", flush=True)
+
+    def _restore(self, state):
+        self._apply(state["scheme"], state["theme"])
+        # the record is only dropped once KDE really has the user's theme back; otherwise
+        # it stays, and the next check tries again (e.g. at login, before Plasma is up)
+        if self._current() == (state["scheme"], state["theme"]):
+            os.remove(self.state_path)
+            self.restore_failed = False
+            print(f"reskin: restored {state['scheme']} / {state['theme']}", flush=True)
+            return True
+        if not self.restore_failed:
+            self.restore_failed = True
+            print(f"reskin: restoring {state['scheme']} / {state['theme']} not confirmed yet, retrying", flush=True)
+        return False
 
     @staticmethod
     def ours(scheme, theme):
@@ -1042,7 +1063,11 @@ def main():
     Handler.collector = collector
     threading.Thread(target=collector.run, daemon=True).start()
     print(f"CyberHUD backend on http://{HOST}:{PORT}/ serving {WEB_DIR}", flush=True)
-    server.serve_forever()
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))   # systemd's stop: unwind, so the finally runs
+    try:
+        server.serve_forever()
+    finally:
+        collector.reskin.stop()
 
 
 if __name__ == "__main__":
