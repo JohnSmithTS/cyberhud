@@ -108,7 +108,7 @@ goes back to normal:
 
 ### Minor glitches
 
-Between those, every 20–40 minutes (random), something small goes wrong for a few seconds:
+Between those, every 8–15 minutes (random), something small goes wrong for a few seconds:
 
 | Glitch | Preview | What happens |
 |---|---|---|

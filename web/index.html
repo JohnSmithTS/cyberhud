@@ -548,7 +548,7 @@ const CONFIG = {
   },
   events: {                         // cosmetic random events (ICE failure, Pattern Blue, Laughing Man)
     everyMin: [120, 240],           // random gap between events, in minutes
-    minorEveryMin: [20, 40],        // minor glitches (signal tear, power dip, port probe ...), a few seconds each
+    minorEveryMin: [8, 15],         // minor glitches (signal tear, power dip, port probe ...), a few seconds each
     retryMin: [5, 15],              // if one is due while locked/fullscreen/alerting, try again after this
     preview: params.get('event'),   // ?event=NAME plays it 2 s after load (any event: major, minor, takeover, reclaim)
   },
@@ -1740,7 +1740,7 @@ async function prefill() {
 }
 
 /* ============================================================
-   Minor glitches: a few seconds each, every 20-40 minutes. One panel
+   Minor glitches: a few seconds each, every 8-15 minutes. One panel
    (or the whole HUD) misbehaves, then everything settles back. Each one
    registers undo steps in ev.cleanup first, so ending it early (lock,
    fullscreen, real alert) always leaves the screen as it was.
