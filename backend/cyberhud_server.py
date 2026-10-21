@@ -325,6 +325,8 @@ class Reskin:
         self.schedule = schedule
         self.state_path = os.path.join(STATE_DIR, "reskin.json")    # {"corp", "scheme", "theme"} while reskinned
         self.user_path = os.path.join(STATE_DIR, "reskin-user.json")    # {"scheme", "theme"}: the user's own, last seen
+        self.gtk_path = os.path.join(STATE_DIR, "gtk-paused")    # there while KDE's GTK sync is paused
+        self.gtk_tried = 0.0
         self.restore_failed = False
         self.lock = threading.Lock()    # a check and the restore at shutdown never overlap
         self.stopped = False
@@ -348,6 +350,8 @@ class Reskin:
         state = self._load()
         have = state and state.get("corp")
         if want == have:
+            if not state:
+                self._resume_gtk()
             return
         if want:
             if not state:   # first switch: remember what to go back to
@@ -358,6 +362,7 @@ class Reskin:
             self._write_files(want, name)
             state["corp"] = want
             self._save(state)       # saved before switching, so a crash mid-switch still restores
+            self._pause_gtk()
             self._apply(name, "cyberhud-" + want)
             print(f"reskin: {want}", flush=True)
         else:
@@ -424,14 +429,64 @@ class Reskin:
             return None
         return r.stdout.strip() if r.returncode == 0 else None
 
-    @staticmethod
-    def _apply(scheme, theme):
+    # Chrome and other Chromium apps draw through a Qt shim that segfaults when the colors change
+    # under them (every crash dump: libqt5_shim.so, seconds before a reskin). Two things tell them:
+    # the X root window, which plasma-apply-colorscheme updates through xrdb/xsetroot, and KDE's
+    # GTK sync (kded's gtkconfig), whose every write to ~/.config/gtk-3.0 Chrome watches, even
+    # with the same contents. So the scheme is applied with no X connection (the X side only
+    # carries settings a color scheme doesn't change), and the GTK sync is paused from the first
+    # switch until no Chromium app is running, as resuming it rewrites those files. GTK apps keep
+    # the user's colors meanwhile; at the next login kded starts it again anyway.
+    QT_SHIMS = (b"/libqt5_shim.so", b"/libqt6_shim.so")
+    NO_X = {"DISPLAY": "", "XAUTHORITY": "", "WAYLAND_DISPLAY": "", "QT_QPA_PLATFORM": "offscreen"}
+    GTK_RESUME_EVERY = 60   # seconds between looks for a running Chromium app while the sync is paused
+
+    def _apply(self, scheme, theme):
         # either may answer "already set" with a non-zero exit, so success is checked by reading back
-        for cmd in (["plasma-apply-colorscheme", scheme], ["plasma-apply-desktoptheme", theme]):
+        for cmd, env in ((["plasma-apply-colorscheme", scheme], {**os.environ, **self.NO_X}),
+                         (["plasma-apply-desktoptheme", theme], None)):
             try:
-                subprocess.run(cmd, capture_output=True, timeout=30)
+                subprocess.run(cmd, capture_output=True, timeout=30, env=env)
             except (OSError, subprocess.TimeoutExpired) as e:
                 print(f"reskin: {cmd[0]} failed: {e!r}", flush=True)
+
+    @staticmethod
+    def _gtk_sync(on):
+        """Load or unload kded's GTK sync; False if kded couldn't be asked."""
+        try:
+            r = subprocess.run(["gdbus", "call", "--session", "--dest", "org.kde.kded5", "--object-path", "/kded",
+                                "--method", "org.kde.kded5." + ("loadModule" if on else "unloadModule"), "gtkconfig"],
+                               capture_output=True, timeout=10)
+        except (OSError, subprocess.TimeoutExpired):
+            return False
+        return r.returncode == 0
+
+    def _pause_gtk(self):
+        if not os.path.exists(self.gtk_path):
+            open(self.gtk_path, "w").close()    # marked first, so a crash after the unload still resumes it
+        if not self._gtk_sync(False):
+            print("reskin: could not pause KDE's GTK sync", flush=True)
+
+    def _resume_gtk(self):
+        """Start the GTK sync again once no Chromium app is running; tried at most once a minute."""
+        if not os.path.exists(self.gtk_path) or time.time() - self.gtk_tried < self.GTK_RESUME_EVERY:
+            return
+        self.gtk_tried = time.time()
+        if self._chromium_running() or not self._gtk_sync(True):
+            return
+        os.remove(self.gtk_path)
+        print("reskin: KDE's GTK sync resumed", flush=True)
+
+    def _chromium_running(self):
+        for p in psutil.process_iter():
+            try:
+                with open(f"/proc/{p.pid}/maps", "rb") as f:
+                    maps = f.read()
+            except OSError:
+                continue
+            if any(s in maps for s in self.QT_SHIMS):
+                return True
+        return False
 
     def _load(self, path=None):
         try:
