@@ -1701,6 +1701,7 @@ function covers(win) {
 let pollTimer = null, pageVersion = null;
 async function poll() {
   clearTimeout(pollTimer);
+  window.hudBeat = Date.now();   // read by the wallpaper's watchdog (main.qml)
   let next = CONFIG.pollMs;
   try {
     let d;
