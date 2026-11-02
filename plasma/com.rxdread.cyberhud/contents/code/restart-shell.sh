@@ -13,4 +13,10 @@ fi
 touch "$d/watchdog-restart"
 logger -t cyberhud "watchdog: restarting plasmashell"
 exec 9>&-   # don't hand the lock to the new plasmashell
-setsid -f sh -c 'kquitapp5 plasmashell; sleep 2; exec kstart5 plasmashell' </dev/null >/dev/null 2>&1
+# As a systemd unit, stopping plasmashell kills its whole cgroup, setsid or not, so a detached
+# kstart5 would never run and the desktop stays gone. Let the systemd manager do the restart.
+if systemctl --user -q is-active plasma-plasmashell.service; then
+    systemctl --user restart --no-block plasma-plasmashell.service
+else
+    setsid -f sh -c 'kquitapp5 plasmashell; sleep 2; exec kstart5 plasmashell' </dev/null >/dev/null 2>&1
+fi
