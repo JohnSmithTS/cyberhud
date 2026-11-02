@@ -7,8 +7,9 @@ dashboard page, on 127.0.0.1 only:
     GET /              -> web/index.html (the dashboard)
     GET /api/stats     -> latest snapshot as JSON
     GET /api/history   -> recent history for pre-filling the graphs
-    GET /api/event     -> the page reports an event starting or being postponed (logged)
-    GET /api/schedule  -> the page sets when the next event of a kind is due (kept on disk)
+    GET /api/lock      -> whether the screen is locked (asked by the wallpaper's watchdog)
+    POST /api/event    -> the page reports an event starting or being postponed (logged)
+    POST /api/schedule -> the page sets when the next event of a kind is due (kept on disk)
     POST /api/takeover -> the page sets which corp has taken the HUD over, and until when (kept on disk)
 
 The snapshot is serialised once per tick, so any number of viewers (one per
@@ -20,6 +21,7 @@ import ctypes
 import getpass
 import json
 import os
+import random
 import re
 import shutil
 import signal
@@ -33,7 +35,6 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs
 
 import psutil
-import random
 
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("CYBERHUD_PORT", "47800"))
@@ -50,7 +51,10 @@ GPU_STALE = 5.0         # seconds without a GPU sample before its values show as
 DESKTOP_GLITCH_GAP = 300  # Show Desktop plays a minor glitch only if no event started this long ago (s)
 STATE_DIR = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "cyberhud")
 RESKIN = os.environ.get("CYBERHUD_RESKIN", "1") != "0"   # corporate takeovers recolor KDE too (0 = wallpaper only)
-RESKIN_EVERY = 5.0      # seconds between checks whether a takeover started or ended (and retries of a restore)
+RESKIN_EVERY = 5.0      # seconds between checks whether a takeover started or ended
+RESTORE_TRIES = 12      # failed restores before giving up until the next start (about an hour, backing off)
+RESTORE_MAX_WAIT = 600  # longest wait between those tries (s)
+LOST_RECORD_EVERY = 60  # seconds between checks for KDE left in our colors with no record
 
 LOCAL_FS = {"ext2", "ext3", "ext4", "xfs", "btrfs", "f2fs", "zfs", "ntfs", "ntfs3", "fuseblk", "exfat"}
 NET_FS = {"cifs", "smb3", "nfs", "nfs4", "fuse.sshfs"}
@@ -327,7 +331,9 @@ class Reskin:
         self.user_path = os.path.join(STATE_DIR, "reskin-user.json")    # {"scheme", "theme"}: the user's own, last seen
         self.gtk_path = os.path.join(STATE_DIR, "gtk-paused")    # there while KDE's GTK sync is paused
         self.gtk_tried = 0.0
-        self.restore_failed = False
+        self.lost_checked = 0.0
+        self.restore_tries = 0
+        self.restore_at = 0.0   # no new try before this
         self.lock = threading.Lock()    # a check and the restore at shutdown never overlap
         self.stopped = False
         self.data = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
@@ -351,9 +357,16 @@ class Reskin:
         have = state and state.get("corp")
         if want == have:
             if not state:
-                self._resume_gtk()
+                lost = self._lost_record()
+                if lost:
+                    self._save(lost)
+                    self._retry_restore(lost)
+                else:
+                    self._resume_gtk()
             return
         if want:
+            self.restore_tries = 0
+            self.restore_at = 0.0
             if not state:   # first switch: remember what to go back to
                 state = self._users_own()
                 if not state:
@@ -366,7 +379,35 @@ class Reskin:
             self._apply(name, "cyberhud-" + want)
             print(f"reskin: {want}", flush=True)
         else:
-            self._restore(state)
+            self._retry_restore(state)
+
+    def _retry_restore(self, state):
+        """Restore, backing off while it fails. It gives up in the end, as a scheme that can't
+        be applied (its file was deleted) would otherwise overrule the user forever."""
+        if self.restore_tries >= RESTORE_TRIES:
+            self._resume_gtk()
+            return
+        if time.time() < self.restore_at or self._restore(state):
+            return
+        self.restore_tries += 1
+        self.restore_at = time.time() + min(RESKIN_EVERY * 2 ** self.restore_tries, RESTORE_MAX_WAIT)
+        if self.restore_tries >= RESTORE_TRIES:
+            print(f"reskin: giving up on {state['scheme']} / {state['theme']} until the next start", flush=True)
+
+    def _lost_record(self):
+        """A record for going back, if KDE is in our colors with none on disk (it was lost or
+        damaged): the user's own, last seen. Looked for once a minute, as it runs kreadconfig5."""
+        if time.time() - self.lost_checked < LOST_RECORD_EVERY:
+            return None
+        self.lost_checked = time.time()
+        cur = self._current()
+        if cur is None or not self.ours(*cur):
+            return None
+        last = self._load(self.user_path)
+        if not last or self.ours(last["scheme"], last["theme"]):
+            return None
+        print(f"reskin: KDE is on {cur[0]} / {cur[1]} with no record, going back to the last seen", flush=True)
+        return {"scheme": last["scheme"], "theme": last["theme"], "corp": "lost"}
 
     def stop(self):
         """At shutdown (logout, reinstall): give the user their own colors back, so the
@@ -378,16 +419,21 @@ class Reskin:
                 print("reskin: kept the record, the next start restores it", flush=True)
 
     def _restore(self, state):
+        own = (state["scheme"], state["theme"])
+        cur = self._current()
+        if cur is not None and not self.ours(*cur) and cur != own:
+            os.remove(self.state_path)      # the user has picked another look themselves: leave it
+            print(f"reskin: KDE is on {cur[0]} / {cur[1]} now, keeping that", flush=True)
+            return True
         self._apply(state["scheme"], state["theme"])
         # the record is only dropped once KDE really has the user's theme back; otherwise
         # it stays, and the next check tries again (e.g. at login, before Plasma is up)
-        if self._current() == (state["scheme"], state["theme"]):
+        if self._current() == own:
             os.remove(self.state_path)
-            self.restore_failed = False
+            self.restore_tries = 0
             print(f"reskin: restored {state['scheme']} / {state['theme']}", flush=True)
             return True
-        if not self.restore_failed:
-            self.restore_failed = True
+        if self.restore_tries == 0:
             print(f"reskin: restoring {state['scheme']} / {state['theme']} not confirmed yet, retrying", flush=True)
         return False
 
@@ -738,6 +784,50 @@ def read_temp(path):
         return None
 
 
+def threads_summary(pid):
+    """How a process's threads stand, to tell a blocked one from a busy one: its main thread's
+    state and what it waits on, and how many threads are running (R) or stuck in the kernel (D)."""
+    states = []
+    for tid in os.listdir(f"/proc/{pid}/task"):
+        try:
+            with open(f"/proc/{pid}/task/{tid}/stat", "rb") as f:
+                raw = f.read()
+            states.append(raw[raw.rfind(b")") + 2:raw.rfind(b")") + 3].decode())
+        except OSError:
+            pass
+    with open(f"/proc/{pid}/stat", "rb") as f:
+        raw = f.read()
+    main = raw[raw.rfind(b")") + 2:raw.rfind(b")") + 3].decode()
+    with open(f"/proc/{pid}/wchan") as f:
+        wchan = f.read().strip()
+    return f"main={main}/{wchan} threads={len(states)} R={states.count('R')} D={states.count('D')}"
+
+
+def wallpaper_label(cmdline):
+    """What a raw /proc/<pid>/cmdline is to the wallpaper, or None. Chromium's processes rewrite
+    theirs into one string with spaces, so arguments aren't always split by NULs."""
+    exe = cmdline.split(b"\0")[0].split(b" ")[0]
+    if exe.endswith(b"/plasmashell"):
+        return "plasmashell"
+    if exe.endswith(b"/QtWebEngineProcess") and b"--type=renderer" in cmdline:
+        return "renderer"
+    return None
+
+
+def wallpaper_processes():
+    """(label, pid) of plasmashell, which also runs the page's GPU work, and the page's renderers."""
+    found = []
+    for pid in psutil.pids():
+        try:
+            with open(f"/proc/{pid}/cmdline", "rb") as f:
+                label = wallpaper_label(f.read())
+        except OSError:
+            continue
+        if label:
+            found.append((label, pid))
+    return found
+
+
 def apparmor_enabled():
     try:
         with open("/sys/module/apparmor/parameters/enabled") as f:
@@ -750,6 +840,7 @@ class Collector:
     def __init__(self):
         self.lock = threading.Lock()
         self.snapshot = b"{}"
+        self.last_poll = None   # monotonic time a page last fetched the stats
         self.history = deque(maxlen=HISTORY_LEN)
         self.locker = LockWatcher()
         self.media = MediaWatcher(self.locker)
@@ -889,14 +980,14 @@ class Collector:
             try:
                 with open(f"/proc/{pid}/stat", "rb") as f:
                     raw = f.read()
-            except OSError:
+                l, r = raw.find(b"("), raw.rfind(b")")
+                name = raw[l + 1:r].decode(errors="replace")
+                fields = raw[r + 2:].split()
+                ticks = int(fields[11]) + int(fields[12])       # utime + stime
+                start = fields[19]                              # starttime, guards against PID reuse
+                rss = int(fields[21]) * self.page
+            except (OSError, IndexError, ValueError):
                 continue
-            l, r = raw.find(b"("), raw.rfind(b")")
-            name = raw[l + 1:r].decode(errors="replace")
-            fields = raw[r + 2:].split()
-            ticks = int(fields[11]) + int(fields[12])           # utime + stime
-            start = fields[19]                                  # starttime, guards against PID reuse
-            rss = int(fields[21]) * self.page
             ipid = int(pid)
             cur[ipid] = (start, ticks)
             old = prev.get(ipid)
@@ -1003,6 +1094,25 @@ class Collector:
         with self.lock:
             self.snapshot = body
 
+    def watchdog_report(self):
+        """What the wallpaper's watchdog can't see for itself when it finds the page unwell, as
+        its "hung" only means no answer: did the page still poll, was the monitor on, and were
+        the processes blocked? With several screens the poll is that of whichever one was last."""
+        poll = f"{time.monotonic() - self.last_poll:.0f}s ago" if self.last_poll else "never"
+        try:
+            monitor = re.search(r"Monitor is (\w+)", self.fullscreen._x("xset", "q"))
+            monitor = monitor.group(1) if monitor else "?"
+        except (OSError, subprocess.SubprocessError):
+            monitor = "?"
+        parts = []
+        for label, pid in wallpaper_processes():
+            try:
+                parts.append(f"{label} {pid} {threads_summary(pid)}")
+            except OSError:
+                parts.append(f"{label} {pid} gone")
+        print(f"watchdog diag: last poll {poll}, locked={self.locker.locked}, monitor={monitor}, "
+              + ("; ".join(parts) or "no processes found"), flush=True)
+
     def run(self):
         next_t = time.monotonic()
         while True:
@@ -1019,6 +1129,7 @@ class Collector:
 class Handler(SimpleHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     collector = None
+    POST_ONLY = ("/api/event", "/api/schedule", "/api/takeover")
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=WEB_DIR, **kwargs)
@@ -1049,33 +1160,22 @@ class Handler(SimpleHTTPRequestHandler):
             return
         path = self.path.split("?", 1)[0]
         if path == "/api/stats":
+            self.collector.last_poll = time.monotonic()
             with self.collector.lock:
                 body = self.collector.snapshot
             self._json(body)
         elif path == "/api/history":
             self._json(json.dumps(list(self.collector.history), separators=(",", ":")).encode())
-        elif path == "/api/event":
-            # the page's event log, so `journalctl --user -u cyberhud` shows what ran and why not;
-            # only short lowercase words are printed, nothing else from the request
-            q = parse_qs(self.path.partition("?")[2])
-            words = [re.sub(r"[^a-z]", "", (q.get(k) or [""])[0])[:16] for k in ("kind", "name", "state", "why")]
-            print("event:", " ".join(w for w in words if w), flush=True)
-            if words[2] == "start":
-                self.collector.schedule.ran(words[0])
-            self._json(b"{}")
-        elif path == "/api/schedule":
-            q = parse_qs(self.path.partition("?")[2])
-            try:
-                ok = self.collector.schedule.set((q.get("kind") or [""])[0], float((q.get("at") or [""])[0]))
-            except ValueError:
-                ok = False
-            self._json(b'{"ok":true}' if ok else b'{"ok":false}')
+        elif path == "/api/lock":
+            self._json(b'{"locked":true}' if self.collector.locker.locked else b'{"locked":false}')
+        elif path in self.POST_ONLY:
+            self.send_error(405)
         else:
             super().do_GET()
 
     def do_POST(self):
-        # Only the dashboard itself may change state that reaches past the wallpaper (a takeover
-        # reskins KDE): a POST from any other page carries that page's Origin.
+        # Only the dashboard itself may change state, as a due corp event or a takeover reskins
+        # KDE: a POST from any other page carries that page's Origin, which a GET needn't.
         origin = self.headers.get("Origin")
         if not self._host_ok() or (origin is not None and origin not in (
                 f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}")):
@@ -1085,8 +1185,24 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_error(400)
             return
         path = self.path.split("?", 1)[0]
-        if path == "/api/takeover":
-            q = parse_qs(self.path.partition("?")[2])
+        q = parse_qs(self.path.partition("?")[2])
+        if path == "/api/event":
+            # the page's event log, so `journalctl --user -u cyberhud` shows what ran and why not;
+            # only short lowercase words are printed, nothing else from the request
+            words = [re.sub(r"[^a-z]", "", (q.get(k) or [""])[0])[:16] for k in ("kind", "name", "state", "why")]
+            print("event:", " ".join(w for w in words if w), flush=True)
+            if words[2] == "start":
+                self.collector.schedule.ran(words[0])
+            if words[0] == "watchdog":
+                self.collector.watchdog_report()
+            self._json(b"{}")
+        elif path == "/api/schedule":
+            try:
+                ok = self.collector.schedule.set((q.get("kind") or [""])[0], float((q.get("at") or [""])[0]))
+            except ValueError:
+                ok = False
+            self._json(b'{"ok":true}' if ok else b'{"ok":false}')
+        elif path == "/api/takeover":
             try:
                 ok = self.collector.schedule.set_takeover((q.get("corp") or [""])[0], float((q.get("until") or [""])[0]))
             except ValueError:

@@ -7,22 +7,53 @@ backend/cyberhud_server.py   stats collector + HTTP server on 127.0.0.1:47800
 web/index.html               the dashboard (HTML/CSS/JS in one file)
 web/fonts/                   Orbitron + VT323, bundled (SIL OFL)
 plasma/com.rxdread.cyberhud  Plasma wallpaper plugin (WebEngineView -> the dashboard)
+tests/                       unit tests (they never touch the real KDE session)
 install.sh / uninstall.sh
 ```
 
 The backend runs as a `systemd --user` service (`cyberhud.service`), samples once per
-second and serves `GET /api/stats` (JSON), `GET /api/history` and the page itself.
-It only listens on 127.0.0.1 and rejects requests whose `Host` isn't localhost.
+second and serves the page and its API:
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/stats` | the latest snapshot (JSON) |
+| `GET /api/history` | recent samples, to pre-fill the graphs |
+| `GET /api/lock` | whether the screen is locked, for the watchdog |
+| `POST /api/event` | the page reports an event (logged) |
+| `POST /api/schedule` | the page sets when an event is next due (kept on disk) |
+| `POST /api/takeover` | the page sets the corp in charge, and until when (kept on disk) |
+
+It only listens on 127.0.0.1 and rejects requests whose `Host` isn't localhost. Anything that
+changes state is POST-only and rejects any other site's `Origin`, so a web page you visit can't
+schedule a takeover.
+
+## Requirements
+
+KDE Plasma 5 on X11, `python3-psutil`, `qml-module-qtwebengine`, `qdbus-qt5` and `curl`.
+`install.sh` stops if one of these is missing. It only warns about the rest, as each just costs
+a feature: `python3-gi` (now playing), `x11-utils` (fullscreen detection), `x11-xserver-utils`
+(the monitor state in the watchdog's log), and `gdbus` and `dbus-monitor` (lock state).
 
 ## Install / remove
 
 ```sh
 ./install.sh      # saves your current wallpaper, installs everything, switches the wallpaper
-./uninstall.sh    # restores the saved wallpaper and removes every installed file
+./uninstall.sh    # restores the saved wallpaper and removes the installed files
 ```
 
 Installed copies live in `~/.local/share/cyberhud/`. Edit the files in this folder, then
 re-run `./install.sh` to apply (it upgrades in place and keeps your original wallpaper saved).
+Changes to `main.qml` also need a restart of Plasma:
+`systemctl --user restart plasma-plasmashell`.
+
+`uninstall.sh` only restores desktops still showing CyberHUD, so a wallpaper you have picked
+since is kept. The plugin's settings stay behind in Plasma's config, which does nothing without it.
+
+## Tests
+
+```sh
+python3 -m unittest discover tests
+```
 
 ## Backend
 
@@ -124,7 +155,8 @@ The gap between glitches is `CONFIG.events.minorEveryMin`.
 
 ### Corporate takeover
 
-Once a day, at a random time between 09:00 and 23:00, a corp makes a hostile takeover of the
+Once a day, at a random time between 09:00 and 23:00 (one that comes due outside those hours,
+postponed or with the machine off, moves to the next time within them), a corp makes a hostile takeover of the
 machine. A buyout runs, the corp's logo card slams in, and the screen flickers between owners
 until the system monitors are gone and the corp's workstation has taken their place: its logo,
 clock, an employee record for you (clearance, a drifting loyalty-style metric, status) and a
@@ -137,12 +169,14 @@ glitches and major events wait until the corp has gone.
 Your color scheme and Plasma theme are saved in `~/.local/state/cyberhud/reskin.json` before
 the first switch. If the machine goes down mid-takeover they are restored the next time the
 backend starts (once the hour is over), and `uninstall.sh` restores them too. The record is
-only dropped once KDE reads back as restored; until then the backend retries every 5 seconds,
-and `uninstall.sh` keeps it and says so. A copy of your own scheme and theme stays in
-`reskin-user.json`, so a takeover never mistakes a CyberHUD scheme for yours. When the
-backend stops (logout, a reinstall) your colors are put back too, so the login and lock screens
-aren't left in a corp's; if the hour isn't over, the takeover picks up again at the next start.
-Changes you make to either during the hour are overwritten when it ends. Apps
+only dropped once KDE reads back as restored. Until then the backend retries, waiting longer
+each time, and after about an hour it gives up until its next start; `uninstall.sh` keeps the
+record and says so. A copy of your own scheme and theme stays in `reskin-user.json`, so a
+takeover never mistakes a CyberHUD scheme for yours, and if the record is lost or damaged KDE
+goes back to that copy. When the backend stops (logout, a reinstall) your colors are put back
+too, so the login and lock screens aren't left in a corp's; if the hour isn't over, the takeover
+picks up again at the next start. If you replace both the corp's scheme and its theme during
+the hour, your choice is kept when it ends; replace only one and it is overwritten. Apps
 that ignore KDE colors (Chrome, Discord and other Electron or GTK apps) keep their own. To keep
 takeovers on the wallpaper only, install with `CYBERHUD_RESKIN=0 ./install.sh`; later installs
 keep that choice until you pass `CYBERHUD_RESKIN=1`.
@@ -157,8 +191,9 @@ keep that choice until you pass `CYBERHUD_RESKIN=1`.
 
 `?corp=NAME` on its own shows that corp's theme. `?event=takeover` plays the takeover
 (add `&corp=NAME` to choose the corp) and `?event=reclaim` plays the end of one. Timing is in
-`CONFIG.corp`. The logos are fan renditions, not the official artwork, and the names belong
-to their owners, so rethink this before making the repo public.
+`CONFIG.corp`. Some logos are fan renditions, but the Arasaka and Shinra ones are traced from
+the official logos, and the names belong to their owners. Rethink this before making the repo
+public, and note that removing them later leaves them in the git history.
 
 Using **Show Desktop** (Meta+D) plays a glitch right away, unless an event ran in the last
 5 minutes, so you get to see them even though the desktop is usually covered by windows.
@@ -175,6 +210,25 @@ journalctl --user -u cyberhud | grep event
 Events never start while the screen is locked, a fullscreen window is focused or a real red
 alert is up, and any of those ends a running event at once. They look nothing like the red
 alert, so a real problem is never mistaken for a show. Timing is in `CONFIG.events`.
+
+## Watchdog
+
+The page can stop without its renderer dying, so `main.qml` asks it every 30 s how long ago it
+last polled the backend. Two bad answers in a row, stale or none at all, reload the page. If
+that doesn't bring it back, `contents/code/restart-shell.sh` restarts plasmashell, at most once
+per 30 minutes. That step waits while the screen is locked, as nobody can see the page then,
+and while the backend doesn't answer, as a restart can't fix that.
+
+Each step logs an `event: watchdog reload|deferred|restart hung|stale` line, followed by a
+`watchdog diag` line: when the page last polled, the lock and monitor state, and how plasmashell's
+and the renderer's threads stand. To see them:
+
+```sh
+journalctl --user -u cyberhud | grep watchdog
+```
+
+If the desktop ever goes missing (no panel or wallpaper), `systemctl --user restart
+plasma-plasmashell` brings it back without logging out.
 
 ## Preview without installing
 

@@ -1043,7 +1043,7 @@ const pick = list => list[(Math.random() * list.length) | 0];
 /* tell the backend, which logs it: journalctl --user -u cyberhud | grep event */
 function logEvent(kind, name, state, why = '') {
   if (CONFIG.mock) return;
-  fetch(`/api/event?kind=${kind}&name=${name}&state=${state}&why=${why}`, { cache: 'no-store' }).catch(() => {});
+  fetch(`/api/event?kind=${kind}&name=${name}&state=${state}&why=${why}`, { method: 'POST', cache: 'no-store' }).catch(() => {});
 }
 const whyNot = () => locked ? 'locked' : document.hidden ? 'hidden' : alertState.on ? 'alert' : '';
 /* Due times are shared through the backend, which keeps them on disk: a reload (reinstall,
@@ -1052,7 +1052,7 @@ const whyNot = () => locked ? 'locked' : document.hidden ? 'hidden' : alertState
 const DUE = { major: 'next', minor: 'nextMinor', corp: 'nextCorp' };
 function setDue(kind, t, share = true) {
   ev[DUE[kind]] = t;
-  if (share && !CONFIG.mock) fetch(`/api/schedule?kind=${kind}&at=${t / 1000}`, { cache: 'no-store' }).catch(() => {});
+  if (share && !CONFIG.mock) fetch(`/api/schedule?kind=${kind}&at=${t / 1000}`, { method: 'POST', cache: 'no-store' }).catch(() => {});
 }
 function scheduleEvent(kind = 'major', range = kind === 'major' ? CONFIG.events.everyMin : kind === 'minor' ? CONFIG.events.minorEveryMin : null) {
   setDue(kind, range ? Date.now() + rnd(...range) * 60000 : nextCorpTime(true));
@@ -1065,6 +1065,10 @@ function nextCorpTime(today) {
   if (today && soon < at(b)) return rnd(Math.max(soon, at(a)), at(b));
   d.setDate(d.getDate() + 1);
   return rnd(at(a), at(b));
+}
+function inCorpHours() {
+  const h = new Date().getHours();
+  return h >= CONFIG.corp.hours[0] && h < CONFIG.corp.hours[1];
 }
 /* take the backend's due times whenever they change (another screen, Show Desktop, a reload) */
 const seenDue = {};
@@ -1093,6 +1097,8 @@ function eventTick() {      // called from tick(), twice a second
   const kind = now >= ev.nextCorp ? 'corp' : now >= ev.next ? 'major' : now >= ev.nextMinor ? 'minor' : null;
   if (!kind) return;
   if (kind !== 'corp' && corpNow()) return;   // the corp's machine has none of the HUD's glitches: they wait for the handback
+  // came due outside its hours (postponed past them, or the machine was off): the next time within them
+  if (kind === 'corp' && ev.hold !== 'corp' && !inCorpHours()) { setDue('corp', nextCorpTime(true)); return; }
   if (!eventOk()) { logEvent(kind, '', 'postponed', whyNot()); scheduleEvent(kind, CONFIG.events.retryMin); return; }
   if (kind === 'corp') return runEvent('corp', 'takeover');
   const pool = kind === 'major' ? EVENTS : MINOR, want = CONFIG.events.preview;
@@ -1698,6 +1704,13 @@ function covers(win) {
   return cx >= s[0] && cx < s[0] + s[2] && cy >= s[1] && cy < s[1] + s[3];
 }
 
+/* with a time limit: a request that never finishes would stop the polling for good */
+async function fetchJson(url) {
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 8000);
+  try { return await (await fetch(url, { cache: 'no-store', signal: ctl.signal })).json(); }
+  finally { clearTimeout(timer); }
+}
+
 let pollTimer = null, pageVersion = null;
 async function poll() {
   clearTimeout(pollTimer);
@@ -1706,10 +1719,7 @@ async function poll() {
   try {
     let d;
     if (CONFIG.mock) d = mock.next();
-    else {
-      const r = await fetch('/api/stats', { cache: 'no-store' });
-      d = await r.json();
-    }
+    else d = await fetchJson('/api/stats');
     if (!d.cpu) throw new Error('no data yet');
     // a reinstall restarts the backend with a new page version: load the new page
     if (d.page != null) {
@@ -1734,7 +1744,7 @@ async function poll() {
 async function prefill() {
   if (CONFIG.mock) { for (let i = 0; i < CONFIG.graphPoints; i++) render(mock.next()); return; }
   try {
-    const h = await (await fetch('/api/history', { cache: 'no-store' })).json();
+    const h = await fetchJson('/api/history');
     for (const g of graphs) g.clear();
     for (const [cpu, mem, rd, wr, dn, up, gpu] of h) {
       gCpu.push([cpu]); gMem.push([mem]); gIo.push([rd, wr]); gNet.push([dn, up]);
@@ -1947,7 +1957,7 @@ async function boot() {
   // first frame: build the layout, then pre-fill graph history
   if (CONFIG.mock) render(mock.next());
   else {
-    try { const d = await (await fetch('/api/stats', { cache: 'no-store' })).json(); if (d.cpu) render(d); adoptSchedule(d.schedule); } catch (e) {}
+    try { const d = await fetchJson('/api/stats'); if (d.cpu) render(d); adoptSchedule(d.schedule); } catch (e) {}
   }
   if (built) await prefill();
   document.addEventListener('visibilitychange', () => { setAnimating(shouldAnimate()); if (!document.hidden) poll(); });

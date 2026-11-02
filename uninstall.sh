@@ -25,7 +25,7 @@ plasma_js "
     saved.forEach(function (s) { byId[s.id] = s; });
     var fallback = saved.length ? saved[0] : { plugin: 'org.kde.image', image: '' };
     desktops().forEach(function (d) {
-        if (d.wallpaperPlugin !== '$PLUGIN_ID' && !byId[d.id]) return;   // untouched desktop
+        if (d.wallpaperPlugin !== '$PLUGIN_ID') return;   // not ours (any more): leave what the user picked
         var s = byId[d.id] || fallback;
         if (s.plugin === '$PLUGIN_ID') s = { plugin: 'org.kde.image', image: '' };   // saved by an older install.sh
         d.wallpaperPlugin = s.plugin;
@@ -47,20 +47,42 @@ systemctl --user reset-failed cyberhud.service >/dev/null 2>&1 || true
 RESKIN="$STATE_DIR/reskin.json"
 DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
 COLORS_OK=1
-if [ -f "$RESKIN" ] && mapfile -t SAVED_LOOK < <(python3 -c 'import json,sys; s=json.load(open(sys.argv[1])); print(s["scheme"]); print(s["theme"])' "$RESKIN" 2>/dev/null) \
-        && [ "${#SAVED_LOOK[@]}" = 2 ]; then
+read_look() {   # prints the scheme and the theme of a saved record
+    python3 -c 'import json,sys; s=json.load(open(sys.argv[1])); print(s["scheme"]); print(s["theme"])' "$1" 2>/dev/null
+}
+kde_look() {    # KDE's current scheme and theme, with its defaults for unset keys
+    NOW_SCHEME="$(kreadconfig5 --file kdeglobals --group General --key ColorScheme 2>/dev/null)" \
+        && NOW_THEME="$(kreadconfig5 --file plasmarc --group Theme --key name 2>/dev/null)" || return 1
+    NOW_SCHEME="${NOW_SCHEME:-BreezeLight}" NOW_THEME="${NOW_THEME:-default}"
+}
+ours() { [[ "$NOW_SCHEME" == CyberHUD* || "$NOW_THEME" == cyberhud-* ]]; }
+SAVED_LOOK=()
+[ -f "$RESKIN" ] && mapfile -t SAVED_LOOK < <(read_look "$RESKIN")
+if [ "${#SAVED_LOOK[@]}" != 2 ] && kde_look && ours; then
+    # KDE is in a corp's colors with no usable record: the last seen copy of the user's own says where to go
+    say "KDE is on $NOW_SCHEME / $NOW_THEME with no takeover record"
+    mapfile -t SAVED_LOOK < <(read_look "$STATE_DIR/reskin-user.json")
+    if [ "${#SAVED_LOOK[@]}" != 2 ]; then
+        COLORS_OK=0 SCHEME="your own scheme" THEME="theme" RESKIN="$STATE_DIR"
+    fi
+fi
+if [ "${#SAVED_LOOK[@]}" = 2 ]; then
     SCHEME="${SAVED_LOOK[0]}" THEME="${SAVED_LOOK[1]}"
-    say "A corporate takeover is on: restoring color scheme $SCHEME and Plasma theme $THEME"
-    plasma-apply-colorscheme "$SCHEME" >/dev/null 2>&1 || true
+    say "Restoring color scheme $SCHEME and Plasma theme $THEME"
+    # no X connection: the X side of a color change crashes Chrome (see Reskin in the backend)
+    env DISPLAY= XAUTHORITY= WAYLAND_DISPLAY= QT_QPA_PLATFORM=offscreen plasma-apply-colorscheme "$SCHEME" >/dev/null 2>&1 || true
     plasma-apply-desktoptheme "$THEME" >/dev/null 2>&1 || true
     # the apply commands' exit codes can't be trusted ("already set" fails too), so read back
-    if NOW_SCHEME="$(kreadconfig5 --file kdeglobals --group General --key ColorScheme 2>/dev/null)" \
-            && NOW_THEME="$(kreadconfig5 --file plasmarc --group Theme --key name 2>/dev/null)" \
-            && [ "${NOW_SCHEME:-BreezeLight}" = "$SCHEME" ] && [ "${NOW_THEME:-default}" = "$THEME" ]; then
+    if kde_look && [ "$NOW_SCHEME" = "$SCHEME" ] && [ "$NOW_THEME" = "$THEME" ]; then
         rm -f "$RESKIN"
     else
         COLORS_OK=0
     fi
+fi
+# KDE's GTK sync, if a takeover paused it. Resuming rewrites files that crash a running Chromium
+# app, so with one running it waits for the next login, when kded starts it anyway.
+if [ -f "$STATE_DIR/gtk-paused" ] && ! grep -qs -e /libqt5_shim.so -e /libqt6_shim.so /proc/[0-9]*/maps; then
+    gdbus call --session --dest org.kde.kded5 --object-path /kded --method org.kde.kded5.loadModule gtkconfig >/dev/null 2>&1 || true
 fi
 if [ "$COLORS_OK" = 1 ]; then
     rm -f "$DATA"/color-schemes/CyberHUD*.colors

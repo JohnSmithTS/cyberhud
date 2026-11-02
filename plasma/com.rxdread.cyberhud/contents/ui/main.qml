@@ -49,7 +49,7 @@ Item {
         id: retry
         interval: 5000
         onTriggered: {
-            view.url = root.hudUrl;
+            view.url = Qt.binding(() => root.hudUrl);   // assigning it directly would end the binding
             view.reload();
         }
     }
@@ -57,7 +57,9 @@ Item {
     // Watchdog: the page can stop without its renderer dying (2026-10-23: a GPU error in
     // plasmashell left it frozen for over an hour). Every 30 s ask the page how long ago it
     // last polled the backend. Two bad answers in a row (stale, or none at all) reload it;
-    // if the reload doesn't bring it back, restart plasmashell (restart-shell.sh).
+    // if the reload doesn't bring it back, restart plasmashell (restart-shell.sh). That waits
+    // while the screen is locked, as nobody can see the page then, and while the backend doesn't
+    // answer, as a restart can't fix that. The backend logs what it can see each time.
     // A hidden page stops polling on purpose, and one that isn't ours (error page, backend
     // down) has no beat: both count as fine, the retry timer handles the latter.
     Timer {
@@ -69,11 +71,34 @@ Item {
         property int strikes: 0
         property bool reloaded: false
         property real restartedAt: 0
+        property bool deferred: false
 
+        function api(path) {
+            return root.baseUrl.replace(/[?#].*$/, "").replace(/\/?$/, "/") + "api/" + path;
+        }
         function report(name, why) {
             const xhr = new XMLHttpRequest();
-            xhr.open("GET", root.baseUrl.replace(/[?#].*$/, "").replace(/\/?$/, "/") +
-                "api/event?kind=watchdog&name=" + name + "&why=" + why);
+            xhr.open("POST", api("event?kind=watchdog&name=" + name + "&why=" + why));
+            xhr.send();
+        }
+        function restartShell(why) {
+            const xhr = new XMLHttpRequest();
+            xhr.open("GET", api("lock"));
+            xhr.onreadystatechange = () => {
+                if (xhr.readyState !== XMLHttpRequest.DONE) return;
+                let locked = null;
+                try { locked = JSON.parse(xhr.responseText).locked; } catch (e) {}
+                if (locked !== false) {     // tried again at the next two bad answers
+                    if (!deferred) report("deferred", why);
+                    deferred = true;
+                    return;
+                }
+                deferred = false;
+                restartedAt = Date.now();
+                report("restart", why);
+                shell.connectSource("setsid -f sh '" +
+                    Qt.resolvedUrl("../code/restart-shell.sh").toString().replace(/^file:\/\//, "") + "'");
+            };
             xhr.send();
         }
         function bad(why) {
@@ -85,10 +110,7 @@ Item {
                 answered = true;
                 view.reload();
             } else if (Date.now() - restartedAt > 30 * 60 * 1000) {
-                restartedAt = Date.now();
-                report("restart", why);
-                shell.connectSource("setsid -f sh '" +
-                    Qt.resolvedUrl("../code/restart-shell.sh").toString().replace(/^file:\/\//, "") + "'");
+                restartShell(why);
             }
         }
 
@@ -98,7 +120,7 @@ Item {
             view.runJavaScript("typeof hudBeat === 'number' ? [Date.now() - hudBeat, document.hidden] : null", r => {
                 answered = true;
                 if (r && r[0] > 20000 && !r[1]) bad("stale");
-                else { strikes = 0; reloaded = false; }
+                else { strikes = 0; reloaded = false; deferred = false; }
             });
         }
     }

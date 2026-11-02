@@ -33,9 +33,22 @@ PY=/usr/bin/python3
 # ---------------------------------------------------------------- checks
 say "Checking requirements"
 "$PY" -c 'import psutil' 2>/dev/null || die "psutil missing for $PY: sudo apt install python3-psutil"
-[ -d /usr/lib/x86_64-linux-gnu/qt5/qml/QtWebEngine ] || die "QtWebEngine QML missing: sudo apt install qml-module-qtwebengine"
+compgen -G '/usr/lib*/qt5/qml/QtWebEngine' >/dev/null || compgen -G '/usr/lib/*/qt5/qml/QtWebEngine' >/dev/null \
+    || die "QtWebEngine QML missing: sudo apt install qml-module-qtwebengine"
 command -v kpackagetool5 >/dev/null || die "kpackagetool5 not found (Plasma 5 required)"
 command -v qdbus >/dev/null || die "qdbus not found: sudo apt install qdbus-qt5"
+command -v curl >/dev/null || die "curl not found: sudo apt install curl"
+# without these it still runs, with a feature missing
+want() { command -v "$1" >/dev/null || say "Note: $1 not found, so $2"; }
+want gdbus "the lock state isn't known at startup and KDE's GTK sync can't be paused"
+want dbus-monitor "the page keeps drawing while the screen is locked"
+want xprop "fullscreen windows don't pause the page (install x11-utils)"
+want xwininfo "fullscreen windows don't pause the page (install x11-utils)"
+want xset "the watchdog's log can't say if the monitor was on (install x11-xserver-utils)"
+want flock "the watchdog can't restart plasmashell (install util-linux)"
+want kreadconfig5 "takeovers can't recolor KDE"
+want plasma-apply-colorscheme "takeovers can't recolor KDE"
+want plasma-apply-desktoptheme "takeovers can't recolor KDE"
 plasma_js 'print("ok")' >/dev/null 2>&1 || die "plasmashell is not reachable over D-Bus (is Plasma running?)"
 
 # ---------------------------------------------------------------- remember the current wallpaper
