@@ -78,6 +78,12 @@ class ReskinTest(unittest.TestCase):
     def end_takeover(self):
         self.schedule.takeover["until"] = time.time() - 1
 
+    def test_a_chase_leaves_kde_alone(self):
+        self.assertTrue(self.schedule.set_chase(time.time(), time.time() + 1800))
+        self.kde.check()
+        self.assertEqual(self.kde.applied, [])
+        self.assertEqual(self.kde.look, OWN)
+
     def test_takeover_saves_and_restores_the_users_own(self):
         self.start_takeover()
         self.assertEqual(self.kde._load()["scheme"], OWN[0])
@@ -185,6 +191,22 @@ class ScheduleTest(unittest.TestCase):
         for corp, until in (("Shinra", now), ("../etc", now), ("x" * 17, now), ("shinra", now + 2 * 86400)):
             self.assertFalse(self.schedule.set_takeover(corp, until), (corp, until))
 
+    def test_rejects_bad_chases(self):
+        now = time.time()
+        self.assertTrue(self.schedule.set_chase(now, now + 1800))
+        for start, until in ((now, now - 1), (now, now + 3 * 3600), (now - 2 * 86400, now),
+                             (now, float("nan")), (float("inf"), now)):
+            self.assertFalse(self.schedule.set_chase(start, until), (start, until))
+        self.assertEqual(self.schedule.chase, {"start": now, "until": now + 1800})
+
+    def test_a_chase_survives_a_reload(self):
+        now = time.time()
+        self.schedule.set("getaway", now + 86400)
+        self.schedule.set_chase(now, now + 1800)
+        again = hud.Schedule(self.path)
+        self.assertEqual(again.chase, {"start": now, "until": now + 1800})
+        self.assertEqual(again.get()["getaway"], now + 86400)
+
     def test_survives_a_reload_and_a_damaged_file(self):
         at = time.time() + 60
         self.schedule.set("major", at)
@@ -225,7 +247,8 @@ class HttpTest(unittest.TestCase):
 
     def test_state_only_changes_by_post(self):
         for path in ("/api/schedule?kind=corp&at=%d" % time.time(), "/api/event?kind=major&name=x&state=start",
-                     "/api/takeover?corp=shinra&until=%d" % time.time()):
+                     "/api/takeover?corp=shinra&until=%d" % time.time(),
+                     "/api/chase?start=%d&until=%d" % (time.time(), time.time() + 60)):
             self.assertEqual(self.ask("GET", path)[0], 405, path)
         self.assertIsNone(self.collector.schedule.due["corp"])
 

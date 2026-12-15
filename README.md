@@ -195,6 +195,46 @@ keep that choice until you pass `CYBERHUD_RESKIN=1`.
 the official logos, and the names belong to their owners. Rethink this before making the repo
 public, and note that removing them later leaves them in the git history.
 
+### Getaway
+
+A rare surprise: every 3–7 days (random), at a time between 10:00 and 23:00, the HUD's glass
+breaks. Two impacts crack it, the panels fall out of the frame, and behind them you're at the
+wheel of a 70s-style sports car doing 200 down a wet skyway with the NCPD on your tail. It
+lasts 30 minutes:
+
+- the city starts as a smudge on the horizon and grows the whole time, until the towers fill
+  the windshield
+- red and blue light washes through the cabin, and the mirror shows the units behind you
+- the dash radio carries NCPD dispatch chatter (a nod to the NCPD Dispatch mod: bounties for
+  contractors on call, a Fixer-on-Call request), and the windshield readout shows speed and heat
+- every minute or two something happens: shots crack the windshield (and sometimes kill a
+  gauge), an AV sweeps its searchlight over the car, you thread a truck at the last moment, an
+  EMP drone blacks out the dash, a PIT attempt shoves you across lanes, or you lose them for a
+  while in an underpass
+
+At the end you dive down-level into a tunnel, dispatch loses you, and the glass comes back
+together into the HUD. The damage lasts only for that chase. The gauges are scenery (only the
+clock is real), and KDE's colors are never touched. A real red alert brings the monitors back
+at once; the chase carries on behind them and returns when the alert clears. Nothing else
+plays during a chase: glitches, events and a takeover wait until it's over. It is drawn in
+place of the digital rain, at the rain's frame rate, so it costs about the same.
+
+| Preview | What it shows |
+|---|---|
+| `?event=getaway` | the break-out, then the chase (`&getaway=N` makes it N minutes) |
+| `?getaway=N` | straight into an N-minute chase |
+| `?event=escape` | the last 20 seconds of a chase and its ending |
+
+To start a real one now (every screen follows it):
+
+```sh
+curl -X POST "http://127.0.0.1:47800/api/schedule?kind=getaway&at=$(date +%s)"
+```
+
+Outside 10:00–23:00 that moves it to the next time within those hours. Timing is in
+`CONFIG.getaway`. A chase in progress is kept in `schedule.json`, so a reload picks it up where
+it was (without the damage).
+
 Using **Show Desktop** (Meta+D) plays a glitch right away, unless an event ran in the last
 5 minutes, so you get to see them even though the desktop is usually covered by windows.
 
@@ -267,8 +307,9 @@ Configure Desktop and Wallpaper > CyberHUD > Dashboard URL), for example
 | `crt=0` | no scanline/vignette overlay |
 | `bottom=N` | space kept clear for the Plasma panel, in 1080p pixels (default 58) |
 | `alert=1` | force red alert on, to preview it |
-| `event=NAME` | play an event 2 s after load: `ice`, `angel`, `laughing`, a minor glitch: `tear`, `signal`, `corrupt`, `brownout`, `probe`, `drift`, or the corporate `takeover` / `reclaim` |
+| `event=NAME` | play an event 2 s after load: `ice`, `angel`, `laughing`, a minor glitch: `tear`, `signal`, `corrupt`, `brownout`, `probe`, `drift`, the corporate `takeover` / `reclaim`, or the `getaway` / `escape` |
 | `corp=NAME` | show a corp's takeover theme: `arasaka`, `militech`, `shinra`, `weyland`, `tessier` |
+| `getaway=N` | jump straight into an N-minute getaway chase (with `event=getaway`: its length) |
 
 ## Notes
 

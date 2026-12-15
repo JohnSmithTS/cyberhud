@@ -11,6 +11,7 @@ dashboard page, on 127.0.0.1 only:
     POST /api/event    -> the page reports an event starting or being postponed (logged)
     POST /api/schedule -> the page sets when the next event of a kind is due (kept on disk)
     POST /api/takeover -> the page sets which corp has taken the HUD over, and until when (kept on disk)
+    POST /api/chase    -> the page sets when a getaway chase started and when it ends (kept on disk)
 
 The snapshot is serialised once per tick, so any number of viewers (one per
 monitor) costs nothing extra.
@@ -232,12 +233,13 @@ class FullscreenWatcher:
 # ---------------------------------------------------------------- event schedule
 
 class Schedule:
-    """When the next event of each kind is due (unix time), and which corp has taken
-    the HUD over until when. Shared by every open page and kept on disk, so a reload
+    """When the next event of each kind is due (unix time), which corp has taken the
+    HUD over until when, and when a getaway chase runs. Shared by every open page and kept on disk, so a reload
     (reinstall, login, Plasma restart) doesn't restart the countdown or drop the
     takeover. The pages pick the values; this only stores them."""
 
-    KINDS = ("major", "minor", "corp")
+    KINDS = ("major", "minor", "corp", "getaway")
+    CHASE_MAX = 2 * 3600    # longest chase accepted, in seconds
 
     def __init__(self, path):
         self.path = path
@@ -245,6 +247,7 @@ class Schedule:
         self.due = {k: None for k in self.KINDS}
         self.started = {k: 0.0 for k in self.KINDS}    # when one last started (s, unix)
         self.takeover = None    # {"corp": name, "until": unix time}; kept after it ends, so the next one differs
+        self.chase = None       # {"start": unix time, "until": unix time}; never reskins KDE
         try:
             with open(path) as f:
                 saved = json.load(f)
@@ -257,12 +260,15 @@ class Schedule:
             tk = saved.get("takeover")
             if isinstance(tk, dict) and isinstance(tk.get("corp"), str) and isinstance(tk.get("until"), (int, float)):
                 self.takeover = {"corp": tk["corp"], "until": tk["until"]}
+            ch = saved.get("chase")
+            if isinstance(ch, dict) and self._chase_ok(ch.get("start"), ch.get("until"), now):
+                self.chase = {"start": ch["start"], "until": ch["until"]}
         except (OSError, ValueError, AttributeError):
             pass
 
     def get(self):
         with self.lock:
-            return dict(self.due, takeover=self.takeover)
+            return dict(self.due, takeover=self.takeover, chase=self.chase)
 
     def set(self, kind, at):
         now = time.time()
@@ -279,6 +285,19 @@ class Schedule:
             return False
         with self.lock:
             self.takeover = {"corp": corp, "until": until}
+            self._save()
+        return True
+
+    @classmethod
+    def _chase_ok(cls, start, until, now):
+        nums = all(isinstance(t, (int, float)) and not isinstance(t, bool) for t in (start, until))
+        return nums and now - 86400 < start <= until < now + 86400 and until - start <= cls.CHASE_MAX
+
+    def set_chase(self, start, until):
+        if not self._chase_ok(start, until, time.time()):
+            return False
+        with self.lock:
+            self.chase = {"start": start, "until": until}
             self._save()
         return True
 
@@ -299,7 +318,7 @@ class Schedule:
             os.makedirs(os.path.dirname(self.path), exist_ok=True)
             tmp = self.path + ".tmp"
             with open(tmp, "w") as f:
-                json.dump(dict(self.due, takeover=self.takeover), f)
+                json.dump(dict(self.due, takeover=self.takeover, chase=self.chase), f)
             os.replace(tmp, self.path)
         except OSError as e:
             print(f"schedule not saved: {e!r}", flush=True)
@@ -1129,7 +1148,7 @@ class Collector:
 class Handler(SimpleHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     collector = None
-    POST_ONLY = ("/api/event", "/api/schedule", "/api/takeover")
+    POST_ONLY = ("/api/event", "/api/schedule", "/api/takeover", "/api/chase")
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=WEB_DIR, **kwargs)
@@ -1205,6 +1224,12 @@ class Handler(SimpleHTTPRequestHandler):
         elif path == "/api/takeover":
             try:
                 ok = self.collector.schedule.set_takeover((q.get("corp") or [""])[0], float((q.get("until") or [""])[0]))
+            except ValueError:
+                ok = False
+            self._json(b'{"ok":true}' if ok else b'{"ok":false}')
+        elif path == "/api/chase":
+            try:
+                ok = self.collector.schedule.set_chase(float((q.get("start") or [""])[0]), float((q.get("until") or [""])[0]))
             except ValueError:
                 ok = False
             self._json(b'{"ok":true}' if ok else b'{"ok":false}')

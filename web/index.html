@@ -56,6 +56,8 @@
 }
 
 @font-face { font-family: 'Orbitron'; src: url(fonts/Orbitron-VF.ttf) format('truetype'); font-weight: 400 900; font-display: block; }
+@font-face { font-family: 'Rajdhani'; src: url(fonts/Rajdhani-SemiBold.ttf) format('truetype'); font-weight: 600; font-display: block; }
+@font-face { font-family: 'Rajdhani'; src: url(fonts/Rajdhani-Bold.ttf) format('truetype'); font-weight: 700; font-display: block; }
 @font-face { font-family: 'VT323'; src: url(fonts/VT323-Regular.ttf) format('truetype'); font-display: block; }
 
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--bright); cursor: default; user-select: none; }
@@ -409,6 +411,63 @@ footer { display: flex; justify-content: space-between; font-size: 28px; letter-
 .cursor { color: var(--yellow); }
 .status { color: var(--dim); }
 .status b { font-weight: normal; color: var(--cyan); }
+
+/* ---------------------------------------------------------------- getaway (see GETAWAY) */
+#cockpit { display: none; position: absolute; inset: 0; z-index: -1; overflow: hidden; background: #030106; }
+:root[data-getaway]:not(.alert) #cockpit { display: block; }
+:root[data-getaway]:not(.alert):not(.hud-fall) #stage > :not(#cockpit):not(#event):not(.toast) { visibility: hidden; }
+:root[data-getaway]:not(.alert) #rain { visibility: hidden; }
+#world, #cockpit .cabin, #cockpit .wash { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+#cockpit .cabin, #cockpit .wheel-svg { overflow: visible; }
+#cockpit .cluster-svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; will-change: transform; }   /* its own layer: the display redraws often, the cabin never */
+#cockpit .wheel-svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform-origin: 50% calc(100% + 12px); will-change: transform; }
+.cabin.sr .pillar-edge, .cabin.sr .mirror { stroke: #ff2a4a; }
+.cabin.sb .pillar-edge, .cabin.sb .mirror { stroke: #4a82ff; }
+#cockpit .wash { pointer-events: none; opacity: 0; will-change: opacity; }   /* own layers: fading them repaints nothing */
+#wash-r { background: radial-gradient(ellipse 60% 80% at 6% 0%, rgba(255, 20, 50, .9), transparent 70%); }
+#wash-b { background: radial-gradient(ellipse 60% 80% at 94% 0%, rgba(40, 90, 255, .9), transparent 70%); }
+#wash-w { background: radial-gradient(ellipse 75% 65% at 50% 32%, rgba(235, 245, 255, .85), transparent 75%); }
+#wash-o { background: linear-gradient(to bottom, rgba(255, 160, 60, .6), transparent 65%); }
+.cabin .pillar-edge { stroke: rgba(150, 120, 200, .16); stroke-width: 1.5; }
+.cabin .mirror { fill: none; stroke: rgba(70, 62, 86, .6); stroke-width: 2; }
+.cabin .cop .hl { fill: #f2f6ff; } .cabin .cop .hl-g { fill: rgba(220, 235, 255, .22); }
+.cabin .cop-body { fill: #05040a; stroke: #5ef0ff; stroke-width: 1.2; stroke-linejoin: round; }
+.cabin .radio-bg { fill: #03040a; }
+.cabin .cop .lb-r { fill: #3a0610; } .cabin .cop .lb-b { fill: #0a1440; }
+.cabin #mirror.r-on .lb-r { fill: #ff2040; } .cabin #mirror.b-on .lb-b { fill: #3a78ff; }
+#cockpit #cluster { display: block; width: 100%; height: 100%; }
+.cabin .screen { fill: none; stroke: rgba(94, 240, 255, .35); stroke-width: 1.5; }
+.cabin .screen-txt text { font-family: Rajdhani, sans-serif; font-weight: 600; font-size: 21px; letter-spacing: 1px; fill: #8fe9f5; white-space: pre; }
+.cabin .scr-bar { fill: #ff2a6d; }
+.cabin .scr-head, .cabin .scr-live { fill: #14070a !important; font-weight: 700 !important; letter-spacing: 2px !important; }
+.cabin .scr-line.hot { fill: #ff2a6d; } .cabin .scr-line.ok { fill: #FCEE0A; }
+.cabin .scr-foot { fill: rgba(94, 240, 255, .45) !important; font-size: 17px !important; letter-spacing: 2px !important; }
+.cabin .leds .l-c { fill: rgba(94, 240, 255, .55); } .cabin .leds .l-m { fill: rgba(255, 42, 109, .55); } .cabin .leds .l-y { fill: rgba(252, 238, 10, .45); }
+.cabin .cam { font-family: Rajdhani, sans-serif; font-weight: 700; font-size: 11px; letter-spacing: 2px; fill: rgba(94, 240, 255, .6); }
+.cabin .cam.rec { fill: #ff2a6d; }
+.cabin .chain { fill: none; stroke: #6a6478; stroke-width: 1.6; stroke-dasharray: 2 1.5; }
+.cabin .tag { fill: #16131b; stroke: #a49cb4; stroke-width: 1.2; }
+.cabin .tag-in { fill: none; stroke: rgba(255, 84, 73, .6); stroke-width: 1; }
+.cabin .tag-t { font-family: Rajdhani, sans-serif; font-weight: 700; font-size: 13px; fill: #ff2a6d; text-anchor: middle; }
+.wheel-svg .sl { fill: rgba(255, 255, 255, .05); }
+.wheel-svg .sl.on-c { fill: #5ef0ff; } .wheel-svg .sl.on-y { fill: #FCEE0A; } .wheel-svg .sl.on-r { fill: #ff2a6d; }
+.cabin .whud text { fill: #5ef0ff; opacity: .85; font-family: Rajdhani, sans-serif; font-weight: 700; font-size: 22px; letter-spacing: 4px; }
+.cabin #hud-heat { fill: #ff2a6d; }
+.cabin #hud-msg { text-anchor: middle; font-family: Rajdhani, sans-serif; font-weight: 700; font-size: 42px; letter-spacing: 12px; fill: #ff2a6d; opacity: .92; }
+.cabin #hud-speed { text-anchor: end; font-size: 50px; letter-spacing: 2px; }
+.cabin .whud .hud-unit { font-size: 15px; }
+.cabin .crack { fill: none; stroke: rgba(225, 238, 255, .55); stroke-width: 1.3; stroke-linejoin: round; }
+.cabin .frost { fill: rgba(225, 238, 255, .12); }
+.cabin .hole { fill: #07060a; stroke: rgba(240, 248, 255, .75); stroke-width: 1.3; }
+.cabin .hitflash { fill: #fff; opacity: .85; transition: opacity .35s ease-out; }
+.cabin.dark .lit, .cabin.dark .needle, .cabin.dark .screen-txt, .cabin.dark .whud, .cabin.dark .leds, .cabin.dark .gring, .cabin.dark .cab-glow, .cabin.dark .screen,
+.cabin.emp .lit, .cabin.emp .needle, .cabin.emp .screen-txt, .cabin.emp .whud, .cabin.emp .leds, .cabin.emp .gring, .cabin.emp .cab-glow, .cabin.emp .screen { opacity: .06; }
+/* the break: a crack web over the HUD, a flash, shards falling with the panels */
+#event .breakweb { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; }
+#event .breakcrack { fill: none; stroke: rgba(235, 245, 255, .8); stroke-width: 2.2; stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset .5s ease-out; }
+#event .breakhole { fill: #000; stroke: #fff; stroke-width: 2; }
+#event .shard { fill: rgba(200, 230, 255, .08); stroke: rgba(235, 245, 255, .6); stroke-width: 1.5; }
+#event .gflash { position: absolute; inset: 0; background: #fff; opacity: 0; transition: opacity .45s ease-out; pointer-events: none; }
 </style>
 </head>
 <body>
@@ -507,6 +566,7 @@ footer { display: flex; justify-content: space-between; font-size: 28px; letter-
     <div class="status">UPTIME <b id="uptime">--</b> // SYS.INTEGRITY <b id="integrity">--.-%</b> // ICE <b id="ice">ONLINE</b></div>
   </footer>
 
+  <div id="cockpit"></div>
   <div id="corp-desk"></div>
   <div id="event"></div>
 </div>
@@ -550,12 +610,18 @@ const CONFIG = {
     everyMin: [120, 240],           // random gap between events, in minutes
     minorEveryMin: [8, 15],         // minor glitches (signal tear, power dip, port probe ...), a few seconds each
     retryMin: [5, 15],              // if one is due while locked/fullscreen/alerting, try again after this
-    preview: params.get('event'),   // ?event=NAME plays it 2 s after load (any event: major, minor, takeover, reclaim)
+    preview: params.get('event'),   // ?event=NAME plays it 2 s after load (any event: major, minor, takeover, reclaim, getaway, escape)
   },
   corp: {                           // corporate takeover: once a day a corp seizes the HUD (see CORPS)
     hours: [9, 23],                 // it happens at a random time between these hours
     minutes: 60,                    // and the corp keeps the HUD this long
     pick: params.get('corp'),       // ?corp=NAME: that corp for previews; on its own it just shows its theme
+  },
+  getaway: {                        // getaway: a rare surprise car chase that replaces the HUD (see GETAWAY)
+    everyDays: [3, 7],              // random gap between chases, in days
+    hours: [10, 23],                // one only starts between these hours
+    minutes: Number(params.get('getaway')) || 30,   // how long it lasts; ?getaway=N jumps straight into an N-minute chase
+    beatSec: [45, 110],             // gap between the chase's big moments (shots, AV, tunnel ...)
   },
 };
 
@@ -790,13 +856,14 @@ function armJobs() {
 function animTick() {
   const now = performance.now();
   runJobs(now);
-  if (CONFIG.rain) rain.frame();
+  if (chaseShown()) world.frame();   // the chase's world takes the rain's place
+  else if (CONFIG.rain) rain.frame();
   if (CONFIG.smooth) for (const g of graphs) g.draw(now);
   animTimer = setTimeout(animTick, 1000 / CONFIG.fps);
 }
 function setAnimating(on) {
   if (on) resumeBlinkers();
-  if (!CONFIG.rain && !CONFIG.smooth) on = false;   // nothing animates; graphs redraw on data
+  if (!CONFIG.rain && !CONFIG.smooth && !chaseShown()) on = false;   // nothing animates; graphs redraw on data
   if (on && !animTimer) { clearTimeout(jobTimer); jobTimer = null; animTick(); }
   else if (!on && animTimer) { clearTimeout(animTimer); animTimer = null; armJobs(); }
 }
@@ -864,6 +931,7 @@ function tick() {
   }
   eventTick();
   deskTick();
+  chaseTick();
   setTimeout(tick, 500 - d.getMilliseconds() % 500 + 5);
 }
 
@@ -1023,7 +1091,7 @@ function renderMedia(m) {
 class Abort extends Error {}
 const ev = {
   running: null, kind: null, last: null, override: {},
-  next: Infinity, nextMinor: Infinity, nextCorp: Infinity,   // when the next event of each kind is due (Date.now() ms)
+  next: Infinity, nextMinor: Infinity, nextCorp: Infinity, nextGetaway: Infinity,   // when the next event of each kind is due (Date.now() ms)
   hold: null,                            // kind whose due time is a local ?event= preview, not the shared one
   cleanup: [],                           // undo steps registered by a running event, run by endEvent()
   frozen: new Set(),                     // panel ids whose stats updates are paused by a minor event
@@ -1049,26 +1117,28 @@ const whyNot = () => locked ? 'locked' : document.hidden ? 'hidden' : alertState
 /* Due times are shared through the backend, which keeps them on disk: a reload (reinstall,
    login, Plasma restart) carries on with the same countdown, every screen follows one
    schedule, and the backend can bring a glitch forward when Show Desktop is used. */
-const DUE = { major: 'next', minor: 'nextMinor', corp: 'nextCorp' };
+const DUE = { major: 'next', minor: 'nextMinor', corp: 'nextCorp', getaway: 'nextGetaway' };
 function setDue(kind, t, share = true) {
   ev[DUE[kind]] = t;
   if (share && !CONFIG.mock) fetch(`/api/schedule?kind=${kind}&at=${t / 1000}`, { method: 'POST', cache: 'no-store' }).catch(() => {});
 }
-function scheduleEvent(kind = 'major', range = kind === 'major' ? CONFIG.events.everyMin : kind === 'minor' ? CONFIG.events.minorEveryMin : null) {
+const everyMin = kind => kind === 'major' ? CONFIG.events.everyMin : kind === 'minor' ? CONFIG.events.minorEveryMin
+  : kind === 'getaway' ? CONFIG.getaway.everyDays.map(d => d * 1440) : null;
+function scheduleEvent(kind = 'major', range = everyMin(kind)) {
   setDue(kind, range ? Date.now() + rnd(...range) * 60000 : nextCorpTime(true));
 }
-/* a random moment within CONFIG.corp.hours: later today if allowed and there's still time, else tomorrow */
-function nextCorpTime(today) {
-  const [a, b] = CONFIG.corp.hours, d = new Date(), soon = Date.now() + 5 * 60000;
+/* a random moment within `hours` (the corp's by default): later today if allowed and there's still time, else tomorrow */
+function nextCorpTime(today, hours = CONFIG.corp.hours) {
+  const [a, b] = hours, d = new Date(), soon = Date.now() + 5 * 60000;
   d.setHours(0, 0, 0, 0);
   const at = h => d.getTime() + h * 3600000;   // off by an hour on DST change days, which is harmless
   if (today && soon < at(b)) return rnd(Math.max(soon, at(a)), at(b));
   d.setDate(d.getDate() + 1);
   return rnd(at(a), at(b));
 }
-function inCorpHours() {
+function inCorpHours(hours = CONFIG.corp.hours) {
   const h = new Date().getHours();
-  return h >= CONFIG.corp.hours[0] && h < CONFIG.corp.hours[1];
+  return h >= hours[0] && h < hours[1];
 }
 /* take the backend's due times whenever they change (another screen, Show Desktop, a reload) */
 const seenDue = {};
@@ -1082,6 +1152,7 @@ function adoptSchedule(sched) {
     else if (ev.hold !== kind) ev[DUE[kind]] = t * 1000;
   }
   adoptTakeover(sched.takeover);
+  adoptChase(sched.chase);
 }
 
 function eventTick() {      // called from tick(), twice a second
@@ -1094,13 +1165,22 @@ function eventTick() {      // called from tick(), twice a second
     else { logEvent('corp', 'reclaim', 'skipped', whyNot()); applyCorp(null); }
     return;
   }
-  const kind = now >= ev.nextCorp ? 'corp' : now >= ev.next ? 'major' : now >= ev.nextMinor ? 'minor' : null;
+  // the chase's time is up: lose the NCPD and put the HUD back together, or quietly if nobody can see it
+  if (chase.on && chase.state && now >= chase.state.until) {
+    if (eventOk()) runEvent('getaway', 'escape');
+    else { logEvent('getaway', 'escape', 'skipped', whyNot()); applyChase(false); }
+    return;
+  }
+  const kind = now >= ev.nextCorp ? 'corp' : now >= ev.nextGetaway ? 'getaway' : now >= ev.next ? 'major' : now >= ev.nextMinor ? 'minor' : null;
   if (!kind) return;
+  if (chaseNow()) return;                     // mid-chase nothing else happens: it all waits for the HUD to come back
   if (kind !== 'corp' && corpNow()) return;   // the corp's machine has none of the HUD's glitches: they wait for the handback
+  if (kind === 'getaway' && ev.hold !== 'getaway' && !inCorpHours(CONFIG.getaway.hours)) { setDue('getaway', nextCorpTime(true, CONFIG.getaway.hours)); return; }
   // came due outside its hours (postponed past them, or the machine was off): the next time within them
   if (kind === 'corp' && ev.hold !== 'corp' && !inCorpHours()) { setDue('corp', nextCorpTime(true)); return; }
   if (!eventOk()) { logEvent(kind, '', 'postponed', whyNot()); scheduleEvent(kind, CONFIG.events.retryMin); return; }
   if (kind === 'corp') return runEvent('corp', 'takeover');
+  if (kind === 'getaway') return runEvent('getaway', 'breakout');
   const pool = kind === 'major' ? EVENTS : MINOR, want = CONFIG.events.preview;
   runEvent(kind, pool[want] ? want : pick(Object.keys(pool).filter(n => n !== ev.last)));
 }
@@ -1112,7 +1192,7 @@ async function runEvent(kind, name) {
   if (kind !== 'minor') $('event').className = 'on';
   // every pause goes through wait(), which bails out once the event has been ended
   const wait = ms => new Promise(r => setTimeout(r, ms)).then(() => { if (ev.running !== token) throw new Abort(); });
-  try { await { major: EVENTS, minor: MINOR, corp: TAKEOVER }[kind][name]($('event'), wait); }
+  try { await { major: EVENTS, minor: MINOR, corp: TAKEOVER, getaway: GETAWAY }[kind][name]($('event'), wait); }
   catch (e) { if (!(e instanceof Abort)) console.error('event', name, e); }
   finally { if (ev.running === token) endEvent(); }
 }
@@ -1132,6 +1212,14 @@ function endEvent() {
       if (ev.hold === 'corp') { ev.hold = null; delete seenDue.corp; setDue('corp', nextCorpTime(false), false); }
       // done: same again tomorrow. Cut short before the corp took over: try again soon.
       else setDue('corp', taken ? nextCorpTime(false) : Date.now() + rnd(...CONFIG.events.retryMin) * 60000);
+    }
+  } else if (kind === 'getaway') {
+    if (name === 'breakout') {
+      // a preview: back to the real one, which the next poll brings back from the backend
+      if (ev.hold === 'getaway') { ev.hold = null; delete seenDue.getaway; setDue('getaway', Date.now() + 86400000, false); }
+      // done: the next one in a few days. Cut short before the glass broke: try again soon.
+      else if (taken) scheduleEvent('getaway');
+      else scheduleEvent('getaway', CONFIG.events.retryMin);
     }
   } else {
     if (ev.hold === kind) ev.hold = null;   // a preview has played: back to the shared schedule
@@ -1523,6 +1611,1677 @@ const TAKEOVER = {
     await flickerCorp(name, null, [120, 80, 200, 90, 260], wait);
     await t.line('> node reclaimed. welcome back, choom.', 'ok');
     await wait(4000);
+  },
+};
+
+/* ============================================================
+   Getaway: a rare surprise. The HUD's glass breaks and you are behind
+   the wheel of a 70s-style sports car, running from the NCPD down a wet
+   skyway toward a city that grows from a smudge on the horizon to towers
+   overhead, for CONFIG.getaway.minutes. Scenery only: the monitors are
+   gone until the chase ends (a real red alert still brings them back),
+   and KDE's colors are never touched.
+   The world is one half-resolution canvas drawn in the rain's frames
+   (the rain is off meanwhile); the cockpit is a still SVG on top.
+   Everything that moves (sirens, strobes, needles, shake) is set from
+   those frames, never by CSS animations, which would repaint the whole
+   wallpaper at 60 fps.
+   ============================================================ */
+const chase = {
+  state: null,      // { start, until } (ms) as kept by the backend
+  local: false,     // a ?getaway= / ?event= preview owns the state: don't share it or take the backend's
+  on: false,        // the cockpit is up
+  token: null,      // changes whenever a chase starts or ends, so its beats know to stop
+  heat: 2, siren: 0, busy: false, lastBeat: null, nextBeat: 0, nextChatter: 0,
+};
+const chaseNow = () => !!(chase.state && Date.now() < chase.state.until);
+const chaseShown = () => chase.on && !alertState.on;
+const chaseProgress = () => chase.state ? Math.min(1, Math.max(0, (Date.now() - chase.state.start) / (chase.state.until - chase.state.start))) : 0;
+
+/* a small seeded random generator, so the city looks the same each time a layer is redrawn */
+function mulberry(seed) {
+  return () => {
+    seed = seed + 0x6D2B79F5 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+/* ---------------------------------------------------------------- the world outside */
+const CAM_H = 1.15;          // eye height over the deck, metres
+const ROAD = 7.2;            // half the deck's width
+const RAIL = .55;            // barrier height: well under the eye, so the rails converge instead of lying on the horizon
+const LANES = [-5.4, -1.8, 1.8, 5.4];
+const Z_NEAR = 4, Z_FAR = 420;
+const CITY_DROP = 45;        // the skyway runs this far above the city's streets
+const HORIZON = 400, HOOD = 616;   // in the cockpit's 1920x1080 drawing
+const WIPER = { rest: 182, top: 94, len: 760, pivots: [[520, 662], [1180, 662]], every: 6000 };   // degrees, cockpit px, ms
+const OTHER_DECK = [-30, -19.5, -2.5];   // the oncoming skyway beside ours: from x, to x, height (metres)
+const BOARDS = [
+  { t: 'NEURO//LINK', sub: 'THINK FASTER', c1: '#00F0FF', c2: '#B26BFF' },
+  { t: 'SYNTH RAMEN', sub: '24/7 // 合成ラーメン', c1: '#FF2A6D', c2: '#FF7A1A' },
+  { t: 'OVERCLOCK', sub: 'SLEEP IS OPTIONAL', c1: '#FCEE0A', c2: '#FF2A6D' },
+  { t: 'NCPD', sub: 'CONTRACTORS WANTED // CALL DISPATCH', c1: '#3a78ff', c2: '#FF2A6D' },
+  { t: 'CHROME DREAMS', sub: 'NEW LIMBS FROM 999 €$', c1: '#B26BFF', c2: '#00F0FF' },
+];
+const GANTRIES = [
+  [['SKYWAY 7 ▲ NORTH', '#00F0FF'], ['EXIT 14 ▸ DOWNTOWN', '#FCEE0A']],
+  [['NCPD CHECKPOINT ▸ 2 KM', '#FF2A6D'], ['LEVEL -2 ▸ UNDERCITY', '#00F0FF']],
+  [['TOLL ZONE ◆ 0.40 €$/KM', '#FCEE0A'], ['DOWNTOWN ▸ 6 KM', '#00F0FF']],
+];
+
+const world = {
+  cv: null, ctx: null, W: 0, H: 0, k: 1,
+  reset() {
+    Object.assign(this, {
+      dist: 0, speed: 170, target: 205, camX: 1.8, laneX: 1.8, curve: 0, curveT: 0, nextCurve: 0, steer: 0,
+      cars: [], av: null, tunnel: null, shake: 0, emp: 0, last: 0, gear: 5,
+      oncoming: [], beads: [], split: 0, wipeA: WIPER.rest, cityDraws: [],
+    });
+    this.city = makeCity(((chase.state && chase.state.start) || Date.now()) | 0);
+    this.drops = Array.from({ length: 70 }, () => this.drop(true));
+  },
+  resize() {
+    if (!this.cv) return;
+    const dpr = devicePixelRatio || 1, SW = stage.offsetWidth, SH = stage.offsetHeight;
+    this.cv.width = Math.max(1, Math.ceil(innerWidth * dpr * CONFIG.rainScale));
+    this.cv.height = Math.max(1, Math.ceil(innerHeight * dpr * CONFIG.rainScale));
+    this.W = this.cv.width; this.H = this.cv.height; this.k = this.H / SH;   // canvas px per stage px
+    // the cockpit drawing sits bottom-centre in the stage (preserveAspectRatio xMidYMax meet)
+    const x0 = (SW - 1920) / 2, y0 = SH - 1080;
+    this.cx = (x0 + 960) * this.k; this.hy = (y0 + HORIZON) * this.k; this.hood = (y0 + HOOD) * this.k;
+    this.focal = 1632 * this.k;
+    this.ctx = this.cv.getContext('2d', { alpha: false });
+    const { ctx, hy, H } = this;
+    this.gSky = ctx.createLinearGradient(0, 0, 0, hy);
+    this.gSky.addColorStop(0, '#04010b'); this.gSky.addColorStop(.55, '#140630'); this.gSky.addColorStop(1, '#4a0f4e');
+    this.gGround = ctx.createLinearGradient(0, hy, 0, H);
+    this.gGround.addColorStop(0, '#22092b'); this.gGround.addColorStop(.12, '#0a0410'); this.gGround.addColorStop(1, '#020104');
+    this.gRoad = ctx.createLinearGradient(0, hy, 0, H);
+    this.gRoad.addColorStop(0, '#2a1b38'); this.gRoad.addColorStop(.2, '#120c1a'); this.gRoad.addColorStop(1, '#07050b');
+    this.gGlow = ctx.createLinearGradient(0, hy - H * .22, 0, hy + H * .06);
+    this.gGlow.addColorStop(0, 'rgba(255,40,140,0)'); this.gGlow.addColorStop(.8, 'rgba(255,60,150,.16)'); this.gGlow.addColorStop(1, 'rgba(255,60,150,0)');
+    const glow = (rgb, size = 64) => {
+      const c = document.createElement('canvas'); c.width = c.height = size;
+      const g = c.getContext('2d'), r = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+      r.addColorStop(0, `rgba(${rgb},1)`); r.addColorStop(.25, `rgba(${rgb},.55)`); r.addColorStop(1, `rgba(${rgb},0)`);
+      g.fillStyle = r; g.fillRect(0, 0, size, size);
+      return c;
+    };
+    this.spr = { orange: glow('255,170,80'), red: glow('255,30,50'), white: glow('235,245,255'), blue: glow('60,120,255'), cyan: glow('0,240,255') };
+    this.glowCache = new Map();
+    this.makeGlow = glow;
+    if (this.city) for (const l of this.city) l.cache = null;
+    // the glass, in canvas px, for the rain beads and wipers
+    const P = (x, y) => [(x0 + x) * this.k, (y0 + y) * this.k];
+    this.glass = { tl: P(250, 96), br: P(1860, 640) };
+    this.pivots = WIPER.pivots.map(([x, y]) => P(x, y));
+    this.wlen = WIPER.len * this.k;
+    // small copies of the frame: a blurred one for the neon bloom, a full one for the color split
+    const buf = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, w | 0); c.height = Math.max(1, h | 0); return c; };
+    this.bloomA = buf(this.W / 8, this.H / 8); this.bloomB = buf(this.W / 24, this.H / 24);
+    this.splitCv = buf(this.W, this.H);
+  },
+  glowOf(hex) {
+    let g = this.glowCache.get(hex);
+    if (!g) { const n = parseInt(hex.slice(1), 16); g = this.makeGlow(`${n >> 16},${n >> 8 & 255},${n & 255}`); this.glowCache.set(hex, g); }
+    return g;
+  },
+
+  // projection: metres (x across, h up, z ahead) to canvas px; the road bends with `curve`
+  sx(z, x) { return this.cx + (x - this.camX + this.curve * z * z) * this.focal / z; },
+  sy(z, h) { return this.hy + (CAM_H - h) * this.focal / z; },
+
+  drop(anywhere) {
+    // rain streaks fly out from the vanishing point
+    return { a: Math.random() * Math.PI * 2, r: anywhere ? Math.random() : Math.random() * .08, v: rnd(.6, 1.2) };
+  },
+
+  frame() {
+    const now = performance.now(), dt = this.last ? Math.min(.1, (now - this.last) / 1000) : 0;
+    this.last = now;
+    this.step(dt, now);
+    this.draw();
+    updateCockpit(now, dt);
+  },
+
+  step(dt, now) {
+    this.speed += (this.target - this.speed) * Math.min(1, dt * .6);
+    const v = this.speed / 3.6;
+    this.dist += v * dt;
+    if (now > this.nextCurve) {
+      this.curveT = Math.random() < .35 ? 0 : rnd(-1, 1) * 4.2e-4;
+      this.nextCurve = now + rnd(6000, 16000);
+    }
+    this.curve += (this.curveT - this.curve) * Math.min(1, dt * .35);
+    const lat = (this.laneX - this.camX) * Math.min(1, dt * 2.2);
+    this.camX += lat;
+    this.steer = Math.max(-25, Math.min(25, lat / Math.max(dt, .001) * 3 + this.curve * 14000));
+
+    // traffic: slower cars to overtake. A late one (the truck) is only dodged at the last moment.
+    for (const c of this.cars) c.z -= (v - c.v) * dt;
+    this.cars = this.cars.filter(c => c.z > 1 && c.z < Z_FAR + 60);
+    const inside = this.tunnel && this.tunnel.mode === 'inside';
+    if (this.cars.length < 7 && Math.random() < dt * .55 && !this.cars.some(c => c.late)) {
+      this.cars.push({ z: Z_FAR + rnd(0, 40), x: pick(LANES) + rnd(-.25, .25), v: rnd(20, 36), big: Math.random() < .12 && !inside });
+    }
+    const late = this.cars.find(c => c.late);
+    const inLane = c => Math.abs(c.x - this.laneX) < 1.6;
+    const free = x => !this.cars.some(c => Math.abs(c.x - x) < 1.6 && c.z > 3 && c.z < 110);
+    const dodge = () => {
+      const opts = LANES.filter(x => x !== this.laneX && free(x)).sort((a, b) => Math.abs(a - this.laneX) - Math.abs(b - this.laneX));
+      if (opts.length) this.laneX = opts[0]; else this.target = Math.min(this.target, 150);
+    };
+    if (late) {
+      if (!late.passed && late.z < 34 && inLane(late)) { late.passed = true; dodge(); this.shake = 1.3; }
+    } else if (this.cars.some(c => inLane(c) && c.z > 5 && c.z < 80)) dodge();
+
+    const t = this.tunnel;
+    if (t) {
+      if (t.mode === 'in') { t.zp -= v * dt; if (t.zp < Z_NEAR) t.mode = 'inside'; }
+      else if (t.mode === 'inside') { t.len -= v * dt; if (t.len <= 0) { t.mode = 'out'; t.zp = 330; } }
+      else { t.zp -= v * dt; if (t.zp < Z_NEAR) this.tunnel = null; }
+    }
+    if (this.av) this.av.t += dt;
+    this.shake = Math.max(0, this.shake - dt * 2);
+    this.split = Math.max(0, this.split - dt * 3.5);
+
+    // oncoming traffic on the other deck
+    for (const c of this.oncoming) c.z -= (v + c.v) * dt;
+    this.oncoming = this.oncoming.filter(c => c.z > 2);
+    if (this.oncoming.length < 6 && Math.random() < dt * .9) this.oncoming.push({ z: Z_FAR, x: rnd(-28, -22), v: rnd(22, 34) });
+
+    // rain beads on the glass: they gather, creep up in the wind, and the wipers clear them
+    const g = this.glass, wet = !(t && t.mode !== 'in');
+    if (wet && this.beads.length < 110 && Math.random() < dt * 9) {
+      this.beads.push({ x: rnd(g.tl[0], g.br[0]), y: rnd(g.tl[1], g.br[1]), r: rnd(.8, 2.4) * this.k * 2 });
+    }
+    for (const b of this.beads) { b.y -= dt * this.speed / 200 * b.r * 1.5; b.x += (b.x - this.cx) * dt * .03; }
+    const ph = (now % WIPER.every) / WIPER.every, up = !wet ? 0 : ph < .09 ? ph / .09 : ph < .18 ? 1 - (ph - .09) / .09 : 0;
+    const a = WIPER.rest + (WIPER.top - WIPER.rest) * (.5 - .5 * Math.cos(Math.PI * up)), a0 = Math.min(a, this.wipeA), a1 = Math.max(a, this.wipeA);
+    this.beads = this.beads.filter(b => {
+      if (b.y < g.tl[1] - 10) return false;
+      if (a1 - a0 < .01) return true;
+      return !this.pivots.some(([px, py]) => {
+        const d = Math.hypot(b.x - px, b.y - py), ang = Math.atan2(py - b.y, b.x - px) * 180 / Math.PI;
+        return d > this.wlen * .25 && d < this.wlen && ang >= a0 - 1 && ang <= a1 + 1;
+      });
+    });
+    this.wipeA = a;
+
+    const grow = 1 + dt * 2.6 * this.speed / 200;
+    for (let i = 0; i < this.drops.length; i++) {
+      const d = this.drops[i];
+      d.r *= grow; d.r += dt * .02 * d.v;
+      if (d.r > 1.3) this.drops[i] = this.drop(false);
+    }
+  },
+
+  draw() {
+    const { ctx, W, H } = this;
+    if (!ctx) return;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    // a little roll into the bends, and a jolt when something hits
+    const j = this.shake * 7 * this.k * 2;
+    ctx.translate(this.cx + rnd(-j, j), this.hy + rnd(-j, j));
+    ctx.rotate(-this.steer * .0022);
+    ctx.translate(-this.cx, -this.hy);
+    const t = this.tunnel;
+    if (t && t.mode !== 'in') {
+      this.drawInside(Z_NEAR);
+      if (t.mode === 'out' && t.zp > Z_NEAR) {
+        ctx.save(); this.clipOpening(t.zp); this.drawOutside(t.zp);
+        ctx.fillStyle = 'rgba(255,230,255,.06)'; ctx.fillRect(-W, -H, W * 3, H * 3);
+        ctx.restore();
+      }
+    } else {
+      this.drawOutside(Z_NEAR);
+      if (t) { ctx.save(); this.clipOpening(t.zp); this.drawInside(t.zp); ctx.restore(); this.drawFacade(t.zp); }
+    }
+    this.drawCars();
+    this.drawAV();
+    if (!(t && t.mode === 'inside')) this.drawRain();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    this.drawBloom();
+    if (this.split > .03) this.drawSplit();
+    this.drawGlass();
+    if (this.emp > 0) {
+      ctx.fillStyle = `rgba(0,0,0,${.55 * this.emp})`; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = 'rgba(200,230,255,.25)';
+      for (let i = 0; i < 14; i++) ctx.fillRect(0, Math.random() * H, W, rnd(1, 3));
+    }
+  },
+
+  drawOutside(zFrom) {
+    const { ctx, W, H, hy } = this;
+    ctx.fillStyle = this.gSky; ctx.fillRect(-W * .3, -H * .3, W * 1.6, hy + H * .3);
+    ctx.fillStyle = this.gGround; ctx.fillRect(-W * .3, hy, W * 1.6, H * 1.3 - hy);
+    this.drawCity();
+    ctx.fillStyle = this.gGlow; ctx.fillRect(-W * .3, hy - H * .22, W * 1.6, H * .28);
+    this.drawOtherDeck(zFrom);
+    this.drawRoad(zFrom, Z_FAR, false);
+  },
+
+  /* the oncoming skyway off to the left, a little lower than ours */
+  drawOtherDeck(zFrom) {
+    const { ctx } = this, [X0, X1, Y] = OTHER_DECK, zs = [];
+    for (let i = 0; i <= 14; i++) zs.push(Math.max(zFrom, 6) * Math.pow(Z_FAR / Math.max(zFrom, 6), i / 14));
+    const edge = (x, h) => zs.map(z => [this.sx(z, x), this.sy(z, h)]);
+    const a = edge(X0, Y), b = edge(X1, Y);
+    ctx.beginPath(); a.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+    for (let i = b.length - 1; i >= 0; i--) ctx.lineTo(b[i][0], b[i][1]);
+    ctx.closePath(); ctx.fillStyle = '#0b0812'; ctx.fill();
+    ctx.beginPath(); edge(X1, Y + RAIL).forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+    ctx.strokeStyle = 'rgba(178,107,255,.75)'; ctx.lineWidth = 1.4 * this.k * 2; ctx.stroke();
+    const near = this.oncoming.filter(c => c.z >= zFrom && c.z < 170).sort((a, b) => b.z - a.z);
+    renderMeshes(near.map(c => this.placed(c, CAR_MESH, true, Y)), { fill: ctx, edge: ctx, lw: this.k * 2, fog: d => Math.max(.25, .85 - d / 240) });
+    for (const c of this.oncoming) {
+      if (c.z < zFrom) continue;
+      const s = this.focal / c.z, y = this.sy(c.z, Y + .6), g = 1.1 * s;
+      for (const side of [-.8, .8]) ctx.drawImage(this.spr.white, this.sx(c.z, c.x + side) - g / 2, y - g / 2, g, g);
+      ctx.globalAlpha = .18; ctx.drawImage(this.spr.white, this.sx(c.z, c.x) - s, y, 2 * s, 3 * s); ctx.globalAlpha = 1;
+    }
+  },
+
+  /* neon bloom: the frame shrunk (which blurs it) and laid back over itself */
+  drawBloom() {
+    const { ctx, W, H } = this;
+    for (const [b, a] of [[this.bloomA, .32], [this.bloomB, .28]]) {
+      b.getContext('2d').drawImage(this.cv, 0, 0, b.width, b.height);
+      ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = a;
+      ctx.drawImage(b, 0, 0, W, H);
+    }
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  },
+
+  /* a hit knocks the picture into red and cyan for a moment */
+  drawSplit() {
+    const { ctx, W, H } = this, o = this.splitCv, g = o.getContext('2d'), d = this.split * 14 * this.k * 2;
+    for (const [color, dx] of [['#ff0040', d], ['#00f0ff', -d]]) {
+      g.globalCompositeOperation = 'copy'; g.drawImage(this.cv, 0, 0);
+      g.globalCompositeOperation = 'multiply'; g.fillStyle = color; g.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = .6 * this.split;
+      ctx.drawImage(o, dx, 0);
+    }
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  },
+
+  /* rain beading on the windshield, and the wipers */
+  drawGlass() {
+    const { ctx } = this;
+    if (this.beads.length) {
+      ctx.beginPath();
+      for (const b of this.beads) { ctx.moveTo(b.x + b.r, b.y); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); }
+      ctx.fillStyle = 'rgba(190,215,255,.16)'; ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.45)';
+      for (const b of this.beads) ctx.fillRect(b.x - b.r * .45, b.y - b.r * .45, b.r * .45, b.r * .45);
+    }
+    if (this.wipeA > WIPER.rest - 3) return;   // parked under the hood
+    const r = this.wipeA * Math.PI / 180, dx = Math.cos(r), dy = -Math.sin(r), L = this.wlen;
+    ctx.lineCap = 'round'; ctx.strokeStyle = '#060409';
+    for (const [px, py] of this.pivots) {
+      ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + dx * L * .97, py + dy * L * .97);
+      ctx.lineWidth = 4 * this.k; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(px + dx * L * .28, py + dy * L * .28); ctx.lineTo(px + dx * L, py + dy * L);
+      ctx.lineWidth = 9 * this.k; ctx.stroke();
+    }
+    ctx.lineCap = 'butt';
+  },
+
+  /* the city: three layers of towers, each a picture drawn once at a time and redrawn
+     sharper as it comes closer (every 10% or so), so a frame only scales three images */
+  drawCity() {
+    const p = chaseProgress(), D = 7000 * Math.pow(380 / 7000, p);
+    const shift = this.curve * Z_FAR * this.focal;
+    for (const [i, L] of this.city.entries()) {
+      const depth = D + L.off, ppm = this.focal / depth;
+      const xc = this.cx + shift * (1 - i * .15) - this.camX * ppm;
+      const base = this.hy + (CAM_H + CITY_DROP) * ppm;
+      const view = this.W * .6 / ppm, mid = (this.cx - xc) / ppm;
+      let c = L.cache;
+      if (!c || ppm > c.at * 1.6 || ppm < c.at * .5 || (mid - view < c.m0 && c.m0 > -L.half) || (mid + view > c.m1 && c.m1 < L.half)) {
+        const m0 = Math.max(-L.half, mid - view * 1.8), m1 = Math.min(L.half, mid + view * 1.8);
+        if (m1 <= m0) continue;   // looking away from this layer altogether
+        c = L.cache = renderLayer(L, ppm * 1.45, m0, m1);
+        c.at = ppm;
+      }
+      const rect = [c.img, xc + c.m0 * ppm, base - c.hm * ppm, (c.m1 - c.m0) * ppm, c.hm * ppm];
+      this.ctx.drawImage(...rect);
+      this.cityDraws[i] = rect;
+      if (i < 2) { this.ctx.fillStyle = 'rgba(70,24,100,.16)'; this.ctx.fillRect(-this.W * .3, -this.H * .3, this.W * 1.6, this.H * 1.6); }
+    }
+  },
+
+  drawRoad(zFrom, zTo, inside) {
+    const { ctx } = this, N = 22, zs = [];
+    for (let i = 0; i <= N; i++) zs.push(zFrom * Math.pow(zTo / zFrom, i / N));
+    const edge = (x, h) => zs.map(z => [this.sx(z, x), this.sy(z, h)]);
+    const strip = (a, b, fill) => {
+      ctx.beginPath();
+      a.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+      for (let i = b.length - 1; i >= 0; i--) ctx.lineTo(b[i][0], b[i][1]);
+      ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
+    };
+    const line = (pts, color, width) => {
+      ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke();
+    };
+    const quad = (z1, z2, x1, x2) => {
+      ctx.moveTo(this.sx(z1, x1), this.sy(z1, 0)); ctx.lineTo(this.sx(z1, x2), this.sy(z1, 0));
+      ctx.lineTo(this.sx(z2, x2), this.sy(z2, 0)); ctx.lineTo(this.sx(z2, x1), this.sy(z2, 0));
+    };
+    const L0 = edge(-ROAD, 0), R0 = edge(ROAD, 0), k2 = this.k * 2;
+    strip(L0, R0, this.gRoad);
+    if (!inside) {
+      // the wet deck mirrors the city and the neon rails
+      ctx.save();
+      ctx.beginPath(); L0.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+      for (let i = R0.length - 1; i >= 0; i--) ctx.lineTo(R0[i][0], R0[i][1]);
+      ctx.closePath(); ctx.clip();
+      ctx.globalAlpha = .16; ctx.translate(0, 2 * this.hy); ctx.scale(1, -1);
+      for (const d of this.cityDraws) if (d) ctx.drawImage(...d);
+      ctx.restore();
+      line(edge(-ROAD + 1, 0), 'rgba(0,240,255,.06)', 16 * k2);
+      line(edge(ROAD - 1, 0), 'rgba(255,42,109,.06)', 16 * k2);
+    }
+    // bands of wet asphalt sliding past, then the lane dashes
+    ctx.beginPath();
+    for (let z = zFrom - (zFrom + this.dist) % 10; z < Math.min(zTo, 150); z += 10) if (z + 5 > zFrom) quad(Math.max(z, zFrom), z + 5, -ROAD, ROAD);
+    ctx.fillStyle = inside ? 'rgba(255,170,90,.035)' : 'rgba(200,180,255,.03)'; ctx.fill();
+    ctx.beginPath();
+    for (const x of [-3.6, 0, 3.6]) {
+      for (let z = zFrom - (zFrom + this.dist) % 12; z < Math.min(zTo, 230); z += 12) if (z + 4 > zFrom) quad(Math.max(z, zFrom), z + 4, x - .09, x + .09);
+    }
+    ctx.fillStyle = 'rgba(225,232,255,.6)'; ctx.fill();
+    line(edge(-ROAD + .3, 0), 'rgba(255,225,150,.55)', 1.2 * this.k * 2);
+    line(edge(ROAD - .3, 0), 'rgba(255,225,150,.55)', 1.2 * this.k * 2);
+    // barriers with a neon rail
+    const LT = edge(-ROAD, RAIL), RT = edge(ROAD, RAIL);
+    strip(L0, LT, '#110b1a'); strip(R0, RT, '#110b1a');
+    line(LT, inside ? 'rgba(255,170,80,.3)' : 'rgba(0,240,255,.25)', 6 * k2); line(LT, inside ? '#ffb35a' : '#00F0FF', 1.6 * k2);
+    line(RT, inside ? 'rgba(255,170,80,.3)' : 'rgba(255,42,109,.25)', 6 * k2); line(RT, inside ? '#ffb35a' : '#FF2A6D', 1.6 * k2);
+    if (inside) return;
+    // what stands along the road, drawn far to near: lamps, billboards, sign gantries, crossing skyways
+    const items = [];
+    const every = (P, off, kind) => {
+      for (let z = zTo - (zTo + this.dist) % P; z >= zFrom - P; z -= P) {
+        if (z + off >= zFrom && z + off <= zTo) items.push([z + off, kind, Math.round((z + this.dist) / P)]);
+      }
+    };
+    every(45, 0, 'Lamp'); every(230, 13, 'Board'); every(530, 29, 'Gantry'); every(1150, 71, 'Bridge');
+    items.sort((a, b) => b[0] - a[0]);
+    for (const [z, kind, i] of items) this['draw' + kind](z, i);
+  },
+
+  drawLamp(z) {
+    const { ctx } = this, s = this.focal / z;
+    {
+      for (const side of [-1, 1]) {
+        const bx = this.sx(z, side * ROAD), lx = this.sx(z, side * (ROAD - 2.4)), ly = this.sy(z, 9.6);
+        ctx.beginPath(); ctx.moveTo(bx, this.sy(z, RAIL)); ctx.lineTo(bx, this.sy(z, 9.8)); ctx.lineTo(lx, ly);
+        ctx.strokeStyle = '#1d1626'; ctx.lineWidth = Math.max(1, .22 * s); ctx.stroke();
+        const g = 2.8 * s;
+        ctx.drawImage(this.spr.orange, lx - g / 2, ly - g / 2, g, g);
+        ctx.globalAlpha = .22;
+        ctx.drawImage(this.spr.orange, lx - 3 * s, this.sy(z, 0) - .5 * s, 6 * s, s);
+        ctx.globalAlpha = .12;
+        ctx.drawImage(this.spr.orange, lx - .4 * s, this.sy(z, 0), .8 * s, 5 * s);
+        ctx.globalAlpha = 1;
+      }
+    }
+  },
+
+  drawBoard(z, i) {
+    const { ctx } = this, B = BOARDS[(i % BOARDS.length + BOARDS.length) % BOARDS.length], s = this.focal / z, side = i % 2 ? 1 : -1;
+    const xc = side * (ROAD + 9), x0 = this.sx(z, xc - 6.5), x1 = this.sx(z, xc + 6.5), y0 = this.sy(z, 15), y1 = this.sy(z, 8);
+    ctx.fillStyle = '#100c16'; ctx.fillRect(this.sx(z, xc) - .35 * s, y1, .7 * s, this.sy(z, 0) - y1);   // its foot is below our deck: stop there
+    const g = this.glowOf(B.c1);
+    ctx.globalAlpha = .4; ctx.drawImage(g, x0 - 5 * s, y0 - 5 * s, x1 - x0 + 10 * s, y1 - y0 + 10 * s);
+    ctx.globalAlpha = .1; ctx.drawImage(g, x0, this.sy(z, 0), x1 - x0, 5 * s); ctx.globalAlpha = 1;
+    const gr = ctx.createLinearGradient(x0, 0, x1, 0);
+    gr.addColorStop(0, B.c1); gr.addColorStop(1, B.c2);
+    ctx.fillStyle = gr; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+    ctx.fillStyle = 'rgba(5,2,10,.62)'; ctx.fillRect(x0 + .35 * s, y0 + .35 * s, x1 - x0 - .7 * s, y1 - y0 - .7 * s);
+    if (s > 1.2 && Math.random() > .02) {   // now and then a frame drops out, like a cheap holo-ad
+      const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, wmax = x1 - x0 - 1.4 * s;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = `900 ${(2.2 * s).toFixed(1)}px Orbitron, sans-serif`; ctx.fillStyle = B.c1;
+      ctx.fillText(B.t, mx, my - .9 * s, wmax);
+      ctx.font = `700 ${(.9 * s).toFixed(1)}px Orbitron, ${css('--jp')}`; ctx.fillStyle = '#f2f6ff';
+      ctx.fillText(B.sub, mx, my + 1.7 * s, wmax);
+    }
+  },
+
+  drawGantry(z, i) {
+    const { ctx } = this, G = GANTRIES[(i % GANTRIES.length + GANTRIES.length) % GANTRIES.length], s = this.focal / z;
+    const top = this.sy(z, 7.4), xl = this.sx(z, -ROAD - .6), xr = this.sx(z, ROAD + .6);
+    ctx.fillStyle = '#130f1a';
+    for (const x of [xl, xr]) ctx.fillRect(x - .22 * s, top, .44 * s, this.sy(z, RAIL) - top);
+    ctx.fillRect(xl, top, xr - xl, .45 * s);
+    G.forEach(([text, col], j) => {
+      const x0 = this.sx(z, j ? .5 : -6.8), x1 = this.sx(z, j ? 6.8 : -.5), y0 = this.sy(z, 7), y1 = this.sy(z, 4.9);
+      ctx.fillStyle = '#05131a'; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+      ctx.strokeStyle = col; ctx.lineWidth = Math.max(1, .12 * s); ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+      if (s > 1.1) {
+        ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = `700 ${(.62 * s).toFixed(1)}px Orbitron, sans-serif`;
+        ctx.fillText(text, (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) * .9);
+      }
+      ctx.globalAlpha = .55; ctx.drawImage(this.spr.white, (x0 + x1) / 2 - .6 * s, y1 - .2 * s, 1.2 * s, .6 * s); ctx.globalAlpha = 1;
+    });
+  },
+
+  drawBridge(z, i) {
+    const { ctx } = this, s = this.focal / z, y0 = this.sy(z, 22), y1 = this.sy(z, 18), xl = this.sx(z, -500), xr = this.sx(z, 500);
+    ctx.fillStyle = '#0b0812';
+    for (const side of [-1, 1]) { const x = this.sx(z, side * (ROAD + 4)); ctx.fillRect(x - 1.2 * s, y1, 2.4 * s, this.sy(z, 0) - y1); }
+    ctx.fillStyle = '#0e0a16'; ctx.fillRect(xl, y0, xr - xl, y1 - y0);
+    ctx.fillStyle = '#FF2A6D'; ctx.fillRect(xl, y1 - .3 * s, xr - xl, Math.max(1, .3 * s));
+    ctx.fillStyle = 'rgba(0,240,255,.8)'; ctx.fillRect(xl, y0, xr - xl, Math.max(1, .12 * s));
+    // its own traffic, crossing both ways
+    const t = performance.now() / 1000, g = 1.2 * s;
+    for (let k = 0; k < 8; k++) {
+      const dir = k % 2 ? 1 : -1, wx = ((k * 53 + i * 31 + t * 26 * dir) % 180 + 180) % 180 - 90;
+      ctx.drawImage(dir > 0 ? this.spr.white : this.spr.red, this.sx(z, wx) - g / 2, this.sy(z, 22.6) - g / 2, g, g);
+    }
+    ctx.globalAlpha = .12; ctx.drawImage(this.glowOf('#FF2A6D'), xl, y1, xr - xl, 4 * s); ctx.globalAlpha = 1;
+  },
+
+  drawInside(zFrom) {
+    const { ctx, W, H } = this, TH = 6, zTo = zFrom + 320, N = 16, zs = [];
+    ctx.fillStyle = '#060409'; ctx.fillRect(-W * .3, -H * .3, W * 1.6, H * 1.6);
+    for (let i = 0; i <= N; i++) zs.push(zFrom * Math.pow(zTo / zFrom, i / N));
+    const edge = (x, h) => zs.map(z => [this.sx(z, x), this.sy(z, h)]);
+    const strip = (a, b, fill) => {
+      ctx.beginPath(); a.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+      for (let i = b.length - 1; i >= 0; i--) ctx.lineTo(b[i][0], b[i][1]);
+      ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
+    };
+    strip(edge(-ROAD, 0), edge(-ROAD, TH), '#17111f');
+    strip(edge(ROAD, 0), edge(ROAD, TH), '#17111f');
+    strip(edge(-ROAD, TH), edge(ROAD, TH), '#0e0a15');
+    // the far end fades into the dark
+    const fx = this.sx(zTo, 0), fy = this.sy(zTo, TH / 2), fog = ctx.createRadialGradient(fx, fy, 0, fx, fy, W * .22);
+    fog.addColorStop(0, 'rgba(6,4,9,1)'); fog.addColorStop(1, 'rgba(6,4,9,0)');
+    ctx.fillStyle = fog; ctx.fillRect(fx - W * .22, fy - W * .22, W * .44, W * .44);
+    this.drawRoad(zFrom, zTo, true);
+    // ceiling lights strobe past
+    const P = 12;
+    for (let z = zTo - (zTo + this.dist) % P; z >= zFrom; z -= P) {
+      const s = this.focal / z, a = Math.min(1, 60 / z);
+      ctx.globalAlpha = a;
+      for (const x of [-2.4, 2.4]) {
+        ctx.beginPath();
+        ctx.moveTo(this.sx(z, x - .3), this.sy(z, TH - .05)); ctx.lineTo(this.sx(z, x + .3), this.sy(z, TH - .05));
+        ctx.lineTo(this.sx(z + 3, x + .3), this.sy(z + 3, TH - .05)); ctx.lineTo(this.sx(z + 3, x - .3), this.sy(z + 3, TH - .05));
+        ctx.fillStyle = '#ffc27a'; ctx.fill();
+        const g = 3.4 * s;
+        ctx.drawImage(this.spr.orange, this.sx(z + 1.5, x) - g / 2, this.sy(z + 1.5, TH - .3) - g / 2, g, g);
+      }
+      ctx.globalAlpha = a * .25;
+      for (const x of [-ROAD, ROAD]) ctx.drawImage(this.spr.orange, this.sx(z, x) - 3 * s, this.sy(z, TH - 1.5) - 2 * s, 6 * s, 4 * s);
+      ctx.globalAlpha = 1;
+    }
+  },
+
+  opening(zp) { return [this.sx(zp, -ROAD - .6), this.sy(zp, 6.2), this.sx(zp, ROAD + .6), this.sy(zp, -.3)]; },
+  clipOpening(zp) {
+    const [x0, y0, x1, y1] = this.opening(zp);
+    this.ctx.beginPath(); this.ctx.rect(x0, y0, x1 - x0, y1 - y0); this.ctx.clip();
+  },
+  drawFacade(zp) {
+    const { ctx } = this, [x0, y0, x1, y1] = this.opening(zp), s = this.focal / zp;
+    ctx.beginPath();
+    ctx.rect(x0 - 70 * s, y0 - 60 * s, x1 - x0 + 140 * s, y1 - y0 + 60 * s);
+    ctx.rect(x0, y0, x1 - x0, y1 - y0);
+    ctx.fillStyle = '#1a1226'; ctx.fill('evenodd');
+    // the megablock above it: a few lit floors and neon bands
+    for (const [h, c] of [[12, 'rgba(0,240,255,.55)'], [21, 'rgba(255,42,109,.5)'], [33, 'rgba(0,240,255,.35)'], [46, 'rgba(178,107,255,.35)']]) {
+      ctx.fillStyle = c; ctx.fillRect(x0 - 70 * s, this.sy(zp, h), x1 - x0 + 140 * s, Math.max(1, .3 * s));
+    }
+    ctx.strokeStyle = '#FCEE0A'; ctx.lineWidth = Math.max(1, .25 * s); ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+    const sw = (x1 - x0) * .7, sx = (x0 + x1) / 2 - sw / 2, sy = y0 - 2.6 * s;
+    ctx.fillStyle = '#FF2A6D'; ctx.fillRect(sx, sy, sw, 1.6 * s);
+    if (s > 2.5) {
+      ctx.fillStyle = '#12000a'; ctx.font = `900 ${(.95 * s).toFixed(1)}px Orbitron, sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('LEVEL -2 ▼', (x0 + x1) / 2, sy + .8 * s);
+    }
+  },
+
+  /* a mesh placed on the road: local metres (x across, h up, z from its tail) to the picture */
+  placed(c, m, flip = false, lift = 0) {
+    const P = ([lx, h, lz]) => { const Z = c.z + (flip ? 4.4 - lz : lz); return Z > Z_NEAR ? [this.sx(Z, c.x + lx), this.sy(Z, h + lift), Z] : null; };
+    const Cm = ([lx, h, lz]) => [c.x + lx - this.camX, h + lift - CAM_H, c.z + (flip ? 4.4 - lz : lz)];
+    return { m, P, C: Cm };
+  },
+  drawCars() {
+    const { ctx } = this, px = this.k * 2;
+    const cars = this.cars.filter(c => c.z > Z_NEAR + 1 && c.z < Z_FAR).sort((a, b) => b.z - a.z);
+    for (const c of cars) {
+      const s = this.focal / c.z, x = this.sx(c.z, c.x), y = this.sy(c.z, 0);
+      if (c.z < 230) renderMeshes([this.placed(c, c.big ? TRUCK_MESH : CAR_MESH)], { fill: ctx, edge: ctx, lw: px * 1.1, dot: c.z < 70 ? px * 1.3 : 0, fog: d => Math.max(.3, 1 - d / 280) });
+      // tail lights: a bar across the back, a glow at each end, their smear on the wet road
+      const th = c.big ? .6 : .66, hw = c.big ? 1.15 : .82, ty = this.sy(c.z, th);
+      ctx.strokeStyle = '#ff2a3c'; ctx.lineWidth = Math.max(px, .07 * s);
+      ctx.beginPath(); ctx.moveTo(this.sx(c.z, c.x - hw), ty); ctx.lineTo(this.sx(c.z, c.x + hw), ty); ctx.stroke();
+      const g = (c.big ? 1.1 : .9) * s;
+      for (const side of [-1, 1]) ctx.drawImage(this.spr.red, this.sx(c.z, c.x + side * hw) - g / 2, ty - g / 2, g, g);
+      if (c.big) {
+        ctx.fillStyle = '#ffb000';
+        for (const side of [-1, 1]) ctx.fillRect(this.sx(c.z, c.x + side * 1.25) - .06 * s, this.sy(c.z, 3.7) - .06 * s, .12 * s, .12 * s);
+      }
+      ctx.globalAlpha = .28;
+      ctx.drawImage(this.spr.red, x - .85 * s, y, 1.7 * s, (c.big ? 5 : 1.8) * s);
+      ctx.globalAlpha = 1;
+    }
+  },
+
+  /* an NCPD AV crosses overhead and sweeps its searchlight over the car */
+  drawAV() {
+    const a = this.av;
+    if (!a) return;
+    const { ctx, W, H } = this, p = Math.min(1, a.t / a.dur), e = p * p * (3 - 2 * p);
+    const x = W * (-.15 + 1.3 * e), y = this.hy * .52 + Math.sin(a.t * 1.3) * H * .012;
+    const fx = x * .35 + this.cx * .65, fy = this.hood, spread = W * .09;
+    a.light = Math.max(0, 1 - Math.abs(fx - this.cx) / (W * .2));
+    const cone = ctx.createLinearGradient(0, y, 0, fy);
+    cone.addColorStop(0, 'rgba(235,245,255,.32)'); cone.addColorStop(1, 'rgba(235,245,255,.05)');
+    ctx.beginPath(); ctx.moveTo(x - 4 * this.k, y); ctx.lineTo(x + 4 * this.k, y);
+    ctx.lineTo(fx + spread, fy); ctx.lineTo(fx - spread, fy); ctx.closePath();
+    ctx.fillStyle = cone; ctx.fill();
+    const s = W * .05, k = s * .42, yaw = (e - .5) * .9, cy = Math.cos(yaw), sn = Math.sin(yaw);
+    // local metres (x across the craft, h up, z ahead) to the picture: it flies left to right, nose first
+    const cam = ([lx, h, lz]) => { const right = lz * cy - lx * sn, depth = lz * sn + lx * cy; return [right, h, 16 + depth]; };
+    const P = v => { const [r, h, D] = cam(v); return [x + r * k * 16 / D, y - h * k * 16 / D + (D - 16) * k * .18, D]; };
+    renderMeshes([{ m: AV_MESH, P, C: v => { const [r, h, D] = cam(v); return [r, h - 3, D]; } }], { fill: ctx, edge: ctx, lw: this.k * 2 * 1.2, dot: this.k * 2 * 1.3 });
+    for (const side of [-1, 1]) { const [px, py] = P([side * 2.65, -.05, 1]); ctx.drawImage(this.spr.cyan, px - s * .3, py - s * .3, s * .6, s * .6); }
+    const on = (performance.now() / 180 | 0) % 2, [bx, by] = P([0, .75, .4]);
+    ctx.drawImage(on ? this.spr.red : this.spr.blue, bx - s * .45, by - s * .45, s * .9, s * .9);
+  },
+
+  drawRain() {
+    const { ctx, W } = this, vx = this.cx + this.curve * Z_FAR * this.focal * .5, vy = this.hy - this.H * .05, R = W * .75;
+    ctx.beginPath();
+    for (const d of this.drops) {
+      const r = d.r * R, l = 14 * this.k * 2 * d.v * (.3 + d.r);
+      const cx = Math.cos(d.a), cy = Math.sin(d.a);
+      ctx.moveTo(vx + cx * r, vy + cy * r); ctx.lineTo(vx + cx * (r + l), vy + cy * (r + l));
+    }
+    ctx.strokeStyle = 'rgba(175,205,255,.22)'; ctx.lineWidth = Math.max(1, this.k * 1.6); ctx.stroke();
+    // flat out: long speed streaks at the edges of sight
+    const f = (this.speed - 212) / 35;
+    if (f > 0) {
+      ctx.beginPath();
+      for (const d of this.drops) {
+        if (d.r < .45) continue;
+        const r = d.r * R, cx = Math.cos(d.a), cy = Math.sin(d.a);
+        ctx.moveTo(vx + cx * r, vy + cy * r); ctx.lineTo(vx + cx * r * 1.45, vy + cy * r * 1.45);
+      }
+      ctx.strokeStyle = `rgba(230,240,255,${Math.min(.28, f * .28).toFixed(2)})`; ctx.stroke();
+    }
+  },
+};
+
+/* the city's towers, in metres: three layers, back to front */
+function makeCity(seed) {
+  const r = mulberry(seed), neon = ['#FF2A6D', '#00F0FF', '#FCEE0A', '#B26BFF', '#FF7A1A'];
+  const specs = [
+    { off: 1400, half: 1100, h: [160, 700], color: '#2a1946', rim: '#4b2d70', lit: .05, win: ['#c9b8ff', '#ff9bd0', '#8fe8ff'] },
+    { off: 600, half: 1500, h: [90, 480], color: '#170e2a', rim: '#3b2262', lit: .08, win: ['#ffd27a', '#8fe8ff', '#ff8fc0'] },
+    { off: 0, half: 1800, h: [40, 360], color: '#0a0614', rim: '#2b1440', lit: .11, win: ['#ffd27a', '#7ff6ff', '#ff6fa8', '#fff2c0'] },
+  ];
+  return specs.map(s => {
+    const b = [];
+    for (let x = -s.half; x < s.half;) {
+      const w = 22 + r() * 70, c = 1 - Math.abs(x + w / 2) / s.half;
+      b.push({
+        x, w, h: s.h[0] + (s.h[1] - s.h[0]) * (.2 + .8 * r()) * (.35 + .65 * c), seed: r() * 1e9 | 0, lit: s.lit * (.5 + r()),
+        sign: r() < .2 ? neon[r() * neon.length | 0] : null, board: r() < .12 ? neon[r() * neon.length | 0] : null, spire: r() < .14,
+        kanji: ['ネオン', '電脳', 'ホテル', '酒場', '龍', '夜市', '薬局'][r() * 7 | 0],
+      });
+      x += w + r() * 16;
+    }
+    if (s.off === 1400) b.push({ x: -55, w: 110, h: 1150, seed: r() * 1e9 | 0, lit: .09, spire: true, crown: true, board: '#FF2A6D' });
+    return { ...s, b, hm: Math.max(...b.map(q => q.h)) + 90, cache: null };
+  });
+}
+
+function renderLayer(L, ppm, m0, m1) {
+  const cap = 4096;
+  if ((m1 - m0) * ppm > cap) ppm = cap / (m1 - m0);
+  if (L.hm * ppm > cap) ppm = cap / L.hm;
+  const W = Math.max(1, Math.ceil((m1 - m0) * ppm)), H = Math.max(1, Math.ceil(L.hm * ppm));
+  const img = document.createElement('canvas'); img.width = W; img.height = H;
+  const g = img.getContext('2d');
+  for (const b of L.b) {
+    if (b.x + b.w < m0 || b.x > m1) continue;
+    const x = (b.x - m0) * ppm, bw = b.w * ppm, bh = b.h * ppm, y = H - bh, r = mulberry(b.seed);
+    g.fillStyle = L.color; g.fillRect(x, y, bw, bh);
+    g.fillStyle = L.rim; g.fillRect(x, y, Math.max(1, bw * .05), bh);
+    const fl = 4 * ppm, cols = Math.max(1, Math.floor(b.w / 3.4)), rows = Math.floor(b.h / 4) - 1;
+    if (fl >= 1.6) {
+      const ww = Math.max(1, 1.9 * ppm), wh = Math.max(1, 2.1 * ppm);
+      for (let row = 1; row < rows; row++) {
+        // whole floors are often dark or lit together, like real offices at night
+        const floor = r(), cl = floor < .5 ? b.lit * .3 : floor < .85 ? b.lit : b.lit * 4;
+        for (let col = 0; col < cols; col++) {
+          if (r() >= cl) continue;
+          g.fillStyle = L.win[r() * L.win.length | 0];
+          g.fillRect(x + (col + .3) * (bw / cols), y + row * fl, ww, wh);
+        }
+      }
+    } else {
+      const n = b.w * b.h * b.lit / 30;
+      for (let i = 0; i < n; i++) { g.fillStyle = L.win[r() * L.win.length | 0]; g.fillRect(x + r() * bw, y + r() * bh, 1, 1); }
+    }
+    if (b.sign) {
+      const sw = 4.5 * ppm, sx = x + bw * .12, sy = y + bh * .1, sh = Math.min(bh * .4, 60 * ppm);
+      g.fillStyle = b.sign; g.globalAlpha = .25; g.fillRect(sx - sw * .4, sy - sw * .4, sw * 1.8, sh + sw * .8);
+      g.globalAlpha = 1; g.fillRect(sx, sy, Math.max(1, sw), sh);
+      if (sw > 9) {
+        g.fillStyle = '#0a0410'; g.font = `700 ${(sw * .8).toFixed(1)}px ${css('--jp')}`;
+        g.textAlign = 'center'; g.textBaseline = 'top';
+        [...b.kanji].forEach((ch, i) => { if ((i + 1) * sw < sh) g.fillText(ch, sx + sw / 2, sy + i * sw + sw * .1); });
+      }
+    }
+    if (b.board) {
+      const bx = x + bw * .15, by = y + bh * .06, bw2 = bw * .7, bh2 = Math.max(1, Math.min(bh * .08, 18 * ppm));
+      const gr = g.createLinearGradient(bx, 0, bx + bw2, 0);
+      gr.addColorStop(0, b.board); gr.addColorStop(1, '#00F0FF');
+      g.globalAlpha = .85; g.fillStyle = gr; g.fillRect(bx, by, bw2, bh2); g.globalAlpha = 1;
+    }
+    if (b.spire) {
+      const sh = (b.crown ? 120 : 40) * ppm;
+      g.fillStyle = L.color; g.fillRect(x + bw / 2 - Math.max(.5, ppm), y - sh, Math.max(1, 2 * ppm), sh);
+      g.fillStyle = '#ff2040'; g.fillRect(x + bw / 2 - Math.max(1, ppm), y - sh, Math.max(2, 2 * ppm), Math.max(2, 2 * ppm));
+    }
+    if (b.crown) {
+      g.fillStyle = '#FF2A6D'; g.globalAlpha = .9;
+      for (let i = 0; i < 4; i++) g.fillRect(x + bw * .05, y + i * 9 * ppm, bw * .9, Math.max(1, 1.2 * ppm));
+      g.globalAlpha = 1;
+    }
+  }
+  return { img, ppm, m0, m1, hm: L.hm };
+}
+
+/* ---------------------------------------------------------------- the cockpit, painted
+   The car's still parts are painted once, when a chase starts, into pictures inside the SVGs:
+   the cabin, its lit trim (dimmed with the dash), and the yoke. The driver's display is its
+   own small canvas, redrawn a few times a second; the radio text, cracks and the mirror's
+   camera stay live SVG. */
+const RED = '#ff2a6d', CYN = '#5ef0ff', YEL = '#FCEE0A';
+const C_RED = [255, 42, 109], C_CYN = [94, 240, 255];
+const POD_SCREEN = [[282, 694], [998, 694], [1016, 712], [1016, 846], [992, 870], [288, 870], [264, 846], [264, 712]];
+const CLUSTER_BOX = [256, 686, 768, 192];   // where the display canvas sits, in cabin units
+const RADIO = [[1244, 712], [1726, 712], [1726, 920], [1708, 936], [1194, 936], [1194, 762]];
+const MIRROR = [[828, 104], [1092, 104], [1114, 124], [1110, 182], [1090, 198], [830, 198], [810, 182], [806, 124]];
+
+function polyPath(pts, close = true) { const p = new Path2D(); p.moveTo(...pts[0]); for (const q of pts.slice(1)) p.lineTo(...q); if (close) p.closePath(); return p; }
+const polyD = pts => 'M ' + pts.map(p => p.join(' ')).join(' L ') + ' Z';
+function linePath(...pts) { return polyPath(pts, false); }
+function grad(g, x1, y1, x2, y2, stops) { const gr = g.createLinearGradient(x1, y1, x2, y2); for (const [c, o] of stops) gr.addColorStop(o, c); return gr; }
+function rgrad(g, x1, y1, r1, x2, y2, r2, stops) { const gr = g.createRadialGradient(x1, y1, r1, x2, y2, r2); for (const [c, o] of stops) gr.addColorStop(o, c); return gr; }
+const rgbaOf = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`;
+/* a soft elliptical pool of light */
+function pool(g, x, y, rx, ry, col, a) {
+  g.save(); g.translate(x, y); g.scale(1, ry / rx);
+  g.fillStyle = rgrad(g, 0, 0, 0, 0, 0, rx, [[rgbaOf(col, a), 0], [rgbaOf(col, a * .4), .45], [rgbaOf(col, 0), 1]]);
+  g.fillRect(-rx, -rx, rx * 2, rx * 2); g.restore();
+}
+
+/* the display's hex grid */
+function tileCv(size, fn) { const cv = document.createElement('canvas'); cv.width = cv.height = size; fn(cv.getContext('2d'), size); return cv; }
+const hexTile = (col, a) => tileCv(42, g => {   // 42 wide, hexes of side ~12
+  g.strokeStyle = rgbaOf(col, a); g.lineWidth = 1;
+  const hex = (cx, cy) => { g.beginPath(); for (let k = 0; k < 6; k++) { const t = Math.PI / 3 * k; g.lineTo(cx + 12 * Math.cos(t), cy + 12 * Math.sin(t)); } g.closePath(); g.stroke(); };
+  for (const [x, y] of [[0, 0], [42, 0], [21, 10.4], [0, 20.8], [42, 20.8], [21, 31.2], [0, 41.6], [42, 41.6]]) hex(x, y);
+});
+
+/* ---------------------------------------------------------------- vertex meshes
+   The getaway's cars are neon wireframes: real 3D meshes, every face filled dark so what's
+   behind it hides, every edge lit, a bright dot on every vertex. */
+const NEON = { c: [94, 240, 255], m: [255, 42, 109], v: [150, 110, 255], y: [252, 238, 10], w: [235, 245, 255], r: [255, 40, 60], o: [255, 150, 40] };
+const lerp = (a, b, t) => a + (b - a) * t;
+const sub3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const norm3 = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+
+class Mesh {
+  constructor() { this.v = []; this.f = []; }
+  face(idx, col, o = {}) { this.f.push({ i: idx, col, ...o }); return this; }
+  quad(q, col, o = {}) {   // a quad as two triangles, unless asked to stay whole
+    if (o.quads) return this.face(q, col, o);
+    this.face([q[0], q[1], q[2]], col, o); return this.face([q[0], q[2], q[3]], col, o);
+  }
+  /* a surface through rows of points, each row the same length */
+  grid(rows, col, o = {}) {
+    const n = rows[0].length, b = this.v.length;
+    for (const r of rows) this.v.push(...r);
+    for (let a = 0; a < rows.length - 1; a++) for (let k = 0; k < n - 1; k++) {
+      const p = b + a * n + k, q = p + n;
+      this.quad([p, p + 1, q + 1, q], col, o);
+    }
+    return this;
+  }
+  /* a solid swept through loops of points (each loop the same length), capped at both ends */
+  loft(loops, col, o = {}) {
+    const n = loops[0].length, b = this.v.length;
+    for (const l of loops) this.v.push(...l);
+    for (let a = 0; a < loops.length - 1; a++) for (let k = 0; k < n; k++) {
+      const k2 = (k + 1) % n, p = b + a * n;
+      this.quad([p + k, p + k2, p + n + k2, p + n + k], col, o);
+    }
+    if (o.caps !== false) {
+      const first = [...Array(n).keys()].map(k => b + k), last = first.map(k => k + (loops.length - 1) * n);
+      this.face(first, o.capCol || col, o); this.face(last, o.capCol || col, o);
+    }
+    return this;
+  }
+  map(fn) { this.v = this.v.map(fn); return this; }
+}
+
+/* draw meshes back to front. items: { m, P: v => [X, Y, depth] | null, C: v => camera-space xyz }
+   out: { fill, edge (may be the same context), lw, dot, fog: depth => 0..1, faint } */
+const LIGHT = norm3([.3, .8, -.5]);
+function renderMeshes(items, out) {
+  const faces = [];
+  for (const { m, P, C } of items) {
+    const pr = m.v.map(P), cam = C ? m.v.map(C) : m.v;
+    for (const f of m.f) {
+      const pts = f.i.map(k => pr[k]);
+      if (pts.some(p => !p)) continue;
+      const a = cam[f.i[0]], b = cam[f.i[1]], c = cam[f.i[2]];
+      let n = norm3(cross3(sub3(b, a), sub3(c, a)));
+      if (dot3(n, a) > 0) n = n.map(v => -v);   // the side we can see
+      let d = 0; for (const p of pts) d += p[2];
+      faces.push({ pts, d: d / pts.length, f, lit: Math.max(0, dot3(n, LIGHT)) });
+    }
+  }
+  faces.sort((a, b) => b.d - a.d);
+  const F = out.fill, E = out.edge, sep = E && E !== F;
+  for (const fc of faces) {
+    const p = new Path2D(), { pts, f } = fc;
+    p.moveTo(pts[0][0], pts[0][1]); for (let k = 1; k < pts.length; k++) p.lineTo(pts[k][0], pts[k][1]); p.closePath();
+    const col = f.col, l = fc.lit, fog = out.fog ? out.fog(fc.d) : 1;
+    if (F) {
+      F.fillStyle = `rgb(${4 + l * 14 + col[0] * .025 | 0},${3 + l * 11 + col[1] * .02 | 0},${8 + l * 22 + col[2] * .03 | 0})`;
+      F.fill(p);
+      if (out.faint) { F.strokeStyle = rgbaOf(col, col[3] * out.faint * fog); F.lineWidth = out.lw * .8; F.stroke(p); }
+    }
+    if (!E) continue;
+    if (sep) { E.globalCompositeOperation = 'destination-out'; E.fillStyle = '#000'; E.fill(p); E.globalCompositeOperation = 'source-over'; }
+    E.strokeStyle = rgbaOf(col, col[3] * fog); E.lineWidth = f.lw ? f.lw * out.lw : out.lw; E.stroke(p);
+    if (out.dot && !f.nodots) {
+      E.fillStyle = `rgba(235,250,255,${.85 * fog})`;
+      const r = out.dot;
+      for (const q of pts) E.fillRect(q[0] - r, q[1] - r, r * 2, r * 2);
+    }
+  }
+}
+
+/* ---------------------------------------------------------------- the cockpit, in 3D
+   Metres from the driver's eye: x right, y up, z ahead. Projected onto the 1920x1080 cabin
+   picture with its own lens (wider than the road's), horizon at y 400. */
+const CK_F = 820;
+const ckP = ([x, y, z]) => z > .04 ? [960 + x * CK_F / z, 400 - y * CK_F / z, z] : null;
+const ckBack = (X, Y, z) => [(X - 960) * z / CK_F, (400 - Y) * z / CK_F, z];
+const CLUSTER_Z = .6, RADIO_Z = .58;
+const CLUSTER_AT = [576, 680];                  // where the 768x192 display sits on screen
+const RADIO_AT = { x: 1392, y: 712, s: .9 };    // the radio screen, moved and scaled from its drawn size
+const C = (k, a) => [...NEON[k], a];
+const ring = (P, off) => off.map(([dx, dy, dz]) => [P[0] + dx, P[1] + dy, P[2] + dz]);
+const boxLoops = (x0, x1, y0, y1, z0, z1) => [[[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]], [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]]];
+/* a flat screen-facing rectangle, from the screen-pixel box it should cover */
+const panelBox = (X0, Y0, X1, Y1, z, pad = 0, depth = .04) => {
+  const a = ckBack(X0, Y0, z), b = ckBack(X1, Y1, z);
+  return boxLoops(a[0] - pad, b[0] + pad, b[1] - pad, a[1] + pad, z, z + depth);
+};
+/* the glass the road shows through: the windshield's four corners */
+const WS = { tl: [-.63, .225, .56], tr: [.63, .225, .56], br: [.86, -.36, 1.27], bl: [-.86, -.36, 1.27] };
+const glassPts = () => [WS.tl, WS.tr, WS.br, WS.bl].map(v => ckP(v).slice(0, 2).map(n => Math.round(n)));
+
+function cockpitMeshes() {
+  const ms = [];
+  // the dash's top, a gentle hump, from the glass back to its lip
+  const dashY = (x, z) => lerp(-.30, -.365, (z - .615) / (1.27 - .615)) + .02 * Math.cos(x * 1.7);
+  const XS = Array.from({ length: 23 }, (_, i) => -1.2 + 2.4 * i / 22);
+  const top = [1.27, 1.12, .98, .86, .76, .68, .615].map(z => XS.map(x => [x, dashY(x, z), z]));
+  ms.push(new Mesh().grid(top, C('c', .55)));
+  // the lip, rolled toward the driver, then the face down to the floor
+  const lipRow = (y, z) => XS.map(x => [x, y + .02 * Math.cos(x * 1.7), z]);
+  ms.push(new Mesh().grid([top[top.length - 1], lipRow(-.318, .6), lipRow(-.35, .595)], C('m', .9), { lw: 1.4 }));
+  ms.push(new Mesh().grid([lipRow(-.35, .595), lipRow(-.46, .585), lipRow(-.62, .575), lipRow(-.85, .56)], C('v', .45)));
+  // the bonnet out past the glass
+  const HX = Array.from({ length: 13 }, (_, i) => -.9 + 1.8 * i / 12);
+  ms.push(new Mesh().grid([1.3, 1.55, 1.85, 2.2, 2.65].map(z => HX.map(x => [x * (1 - (z - 1.3) * .08), -.39 - (z - 1.3) * .025 + .035 * Math.cos(x * 2.2), z])), C('m', .6)));
+  for (const s of [-1, 1]) {
+    // A-pillars: a square tube up the edge of the glass
+    const B = s < 0 ? WS.bl : WS.br, T = s < 0 ? WS.tl : WS.tr, off = [[0, 0, 0], [s * .05, 0, -.01], [s * .06, -.008, -.06], [s * .01, -.008, -.05]];
+    ms.push(new Mesh().loft([0, .33, .66, 1].map(t => ring([lerp(B[0], T[0], t), lerp(B[1], T[1], t), lerp(B[2], T[2], t)], off)), C('m', .9), { lw: 1.3 }));
+    // the roof rail back over the door, and the door's top and panel
+    ms.push(new Mesh().loft([ring(T, off), ring([s * .74, .25, .1], off)], C('m', .7)));
+    const ZS = [1.27, 1.05, .85, .65, .48, .32, .18];
+    ms.push(new Mesh().grid([ZS.map(z => [s * .86, -.30, z]), ZS.map(z => [s * .97, -.30, z])], C('c', .5)));
+    ms.push(new Mesh().grid([-.30, -.42, -.58, -.8].map(y => ZS.map(z => [s * (.97 + (y + .3) * .05), y, z])), C('v', .4)));
+    // the side of the dash where it meets the door
+    ms.push(new Mesh().grid([[[s * 1.2, -.30, .6], [s * 1.2, -.365, 1.27]], [[s * .97, -.30, .6], [s * .97, -.30, 1.27]]], C('v', .4)));
+  }
+  // the headliner, and the header rail over the glass
+  const RX = Array.from({ length: 13 }, (_, i) => -.8 + 1.6 * i / 12);
+  ms.push(new Mesh().grid([.56, .46, .36, .27, .19, .12].map(z => RX.map(x => [x, .23 + (.56 - z) * .07, z])), C('v', .35)));
+  ms.push(new Mesh().loft([ring([-.66, .225, .56], [[0, 0, 0], [0, .025, -.02], [0, .01, -.06], [0, -.012, -.04]]), ring([.66, .225, .56], [[0, 0, 0], [0, .025, -.02], [0, .01, -.06], [0, -.012, -.04]])], C('m', .9), { lw: 1.3 }));
+  // the mirror's shell and stem
+  ms.push(new Mesh().loft(panelBox(810, 106, 1110, 196, .55, 0, .05), C('c', .9), { quads: true }));
+  ms.push(new Mesh().loft(boxLoops(-.012, .012, .196, .24, .57, .6), C('c', .6), { quads: true }));
+  // the driver's display: a housing on the dash lip with a visor over it
+  const [cx, cy] = CLUSTER_AT;
+  ms.push(new Mesh().loft(panelBox(cx - 14, cy - 12, cx + 768 + 14, cy + 192 + 10, CLUSTER_Z + .004, 0, .07), C('c', .85)));
+  const vis = panelBox(cx - 30, cy - 34, cx + 768 + 30, cy - 12, CLUSTER_Z - .025, 0, .11);
+  ms.push(new Mesh().loft(vis, C('c', .9), { lw: 1.3 }));
+  // the radio, a tablet on a stalk
+  const { x: rx, y: ry, s: rs } = RADIO_AT, rw = 532 * rs, rh = 240 * rs;   // the drawn screen plus its LED row
+  ms.push(new Mesh().loft(panelBox(rx - 14, ry - 12, rx + rw + 14, ry + rh + 12, RADIO_Z + .004, 0, .03), C('c', .9), { lw: 1.2 }));
+  const st = ckBack(rx + rw * .45, ry + rh + 12, RADIO_Z + .02);
+  ms.push(new Mesh().loft(boxLoops(st[0] - .03, st[0] + .03, -.36, st[1], RADIO_Z + .02, RADIO_Z + .08), C('v', .5), { quads: true }));
+  return ms;
+}
+
+/* the yoke, in its own picture so it can turn: hub low in front of the driver, tilted back */
+const YK = { hub: [0, -.44, .55], U: [1, 0, 0], V: [0, .94, .34], W: [0, .34, -.94], s: .85 };
+const ykPt = (u, v, w) => [0, 1, 2].map(i => YK.hub[i] + YK.s * (u * YK.U[i] + v * YK.V[i] + w * YK.W[i]));
+const ykSlab = (poly, t, col, o) => new Mesh().loft([poly.map(([u, v]) => ykPt(u, v, -t)), poly.map(([u, v]) => ykPt(u, v, t))], col, o);
+const YOKE_BOX = [540, 740, 840, 520];   // x, y, w, h of its picture, in cabin px
+function yokeMeshes() {
+  const ms = [];
+  ms.push(ykSlab([[-.17, -.005], [.17, -.005], [.185, .035], [-.185, .035]], .016, C('c', .9)));                 // the bar
+  ms.push(ykSlab([[-.17, -.06], [.17, -.06], [.17, -.005], [-.17, -.005]], .014, C('v', .6)));                    // under it
+  for (const s of [-1, 1]) {
+    const g = [[-.265, .03], [-.19, .03], [-.18, .1], [-.195, .16], [-.24, .165], [-.272, .11]].map(([u, v]) => [s * u, v]);
+    ms.push(ykSlab(s < 0 ? g : g.slice().reverse(), .024, C('m', .95), { lw: 1.3 }));                               // grips
+    const low = [[-.27, .03], [-.185, .03], [-.17, -.06], [-.24, -.07]].map(([u, v]) => [s * u, v]);
+    ms.push(ykSlab(s < 0 ? low : low.slice().reverse(), .02, C('m', .8)));
+  }
+  const hub = Array.from({ length: 8 }, (_, k) => { const a = Math.PI / 8 + k * Math.PI / 4; return [Math.cos(a) * .075, -.03 + Math.sin(a) * .06]; });
+  ms.push(ykSlab(hub, .03, C('y', .9), { lw: 1.2 }));
+  return ms;
+}
+function shiftLeds() {   // little quads along the bar's top, projected, in SVG so they light live
+  let s = '';
+  for (let i = 0; i < SHIFT_N; i++) {
+    const u0 = -.15 + i * .0255, u1 = u0 + .019;
+    const q = [[u0, .02], [u1, .02], [u1, .03], [u0, .03]].map(([u, v]) => ckP(ykPt(u, v, .0165)));
+    s += `<path class="sl" d="M ${q.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' L ')} Z"/>`;
+  }
+  return s;
+}
+const SHIFT_N = 12;
+
+/* a blurred copy laid over itself: the glow round every line */
+function bloomInto(cv, S, px, a) {
+  const g = cv.getContext('2d'), t = document.createElement('canvas');
+  t.width = cv.width; t.height = cv.height;
+  const h = t.getContext('2d'); h.filter = `blur(${(px * S).toFixed(1)}px)`; h.drawImage(cv, 0, 0);
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'lighter'; g.globalAlpha = a; g.drawImage(t, 0, 0); g.drawImage(t, 0, 0); g.restore();
+}
+
+function paintCabin(x0, w, S) {
+  const make = () => { const cv = document.createElement('canvas'); cv.width = Math.ceil(w * S); cv.height = Math.ceil(1080 * S); const g = cv.getContext('2d'); g.setTransform(S, 0, 0, S, -x0 * S, 0); return [cv, g]; };
+  const [baseCv, g] = make(), [glowCv, L] = make();
+  renderMeshes(cockpitMeshes().map(m => ({ m, P: ckP })), { fill: g, edge: L, lw: 1.1, dot: 1.5, faint: .22, fog: d => Math.max(.35, Math.min(1, 1.55 - d * .45)) });
+  // the screens' light falling on the dash
+  L.save(); L.globalCompositeOperation = 'lighter';
+  pool(L, 960, 890, 520, 60, NEON.c, .08); pool(L, 1630, 930, 300, 40, NEON.c, .07);
+  L.restore();
+  bloomInto(glowCv, S, 5, .7);
+  return { base: baseCv, glow: glowCv };
+}
+function paintWheel(S) {
+  const [BX, BY, BW, BH] = YOKE_BOX;
+  const cv = document.createElement('canvas'); cv.width = Math.ceil(BW * S); cv.height = Math.ceil(BH * S);
+  const g = cv.getContext('2d'); g.setTransform(S, 0, 0, S, -BX * S, -BY * S);
+  const ms = yokeMeshes();
+  // fill and edges in one picture: the yoke has no separate lit layer
+  const e = document.createElement('canvas'); e.width = cv.width; e.height = cv.height;
+  const E = e.getContext('2d'); E.setTransform(S, 0, 0, S, -BX * S, -BY * S);
+  renderMeshes(ms.map(m => ({ m, P: ckP })), { fill: g, edge: E, lw: 1.2, dot: 1.6, faint: .2 });
+  // the hub's little screen
+  const sc = [[-.035, -.045], [.035, -.045], [.035, -.012], [-.035, -.012]].map(([u, v]) => ckP(ykPt(u, v, .031)));
+  E.save(); E.fillStyle = 'rgba(252,238,10,.85)'; E.font = '700 13px Rajdhani, sans-serif'; E.textAlign = 'center';
+  E.strokeStyle = 'rgba(252,238,10,.8)'; E.lineWidth = 1; E.beginPath(); sc.forEach((p, i) => i ? E.lineTo(p[0], p[1]) : E.moveTo(p[0], p[1])); E.closePath(); E.stroke();
+  E.fillText('GT', (sc[0][0] + sc[1][0]) / 2, (sc[0][1] + sc[2][1]) / 2 + 4); E.restore();
+  bloomInto(e, S, 4, .6);
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(e, 0, 0); g.restore();
+  return cv;
+}
+
+/* ---------------------------------------------------------------- the cars on the road
+   Local metres: x across, h up, z from the tail (0) to the nose. */
+const CAR_MESH = (() => {
+  // cross-sections from tail to nose: [z, belt height, top height, top half-width]
+  const S = [[0, .62, .72, .8], [.45, .74, .8, .82], [1.0, .8, .86, .76], [1.7, .82, 1.24, .64], [2.6, .82, 1.24, .64], [3.3, .8, .9, .78], [4.0, .7, .76, .84], [4.4, .55, .6, .8]];
+  const loops = S.map(([z, hb, ht, wt]) => [[-.95, .22, z], [.95, .22, z], [.97, hb, z], [wt, ht, z], [-wt, ht, z], [-.97, hb, z]]);
+  return new Mesh().loft(loops, C('c', .95));
+})();
+const TRUCK_MESH = (() => {
+  const m = new Mesh();
+  const XS = [-1.3, -.43, .43, 1.3], HS = [.5, 1.6, 2.7, 3.8], ZS = [0, 2.5, 5, 7.5];
+  // the box: its back and sides as grids, so the panels read
+  m.grid(HS.map(h => XS.map(x => [x, h, 0])), C('y', .9));
+  for (const s of [-1, 1]) m.grid(HS.map(h => ZS.map(z => [s * 1.3, h, z])), C('y', .7));
+  m.grid(ZS.map(z => XS.map(x => [x, 3.8, z])), C('y', .6));
+  m.loft([[[-1.2, .4, 7.6], [1.2, .4, 7.6], [1.2, 2.9, 7.6], [-1.2, 2.9, 7.6]], [[-1.2, .4, 10], [1.2, .4, 10], [1.1, 2.4, 10], [-1.1, 2.4, 10]]], C('o', .8));
+  return m;
+})();
+/* the NCPD AV: a fuselage, two engine pods (local: x across, h up, z ahead) */
+const AV_MESH = (() => {
+  const m = new Mesh();
+  const S = [[-3, .3, .25], [-1.6, .7, .6], [.6, .8, .7], [2.4, .55, .45], [3.4, .2, .15]];
+  m.loft(S.map(([z, w, h]) => [[-w, 0, z], [0, -h, z], [w, 0, z], [0, h, z]]), C('c', .95));
+  for (const s of [-1, 1]) m.loft([0, 1].map(e => [[s * 2.2, -.35, -1.2 + e * 2.2], [s * 3.1, -.35, -1.2 + e * 2.2], [s * 3.1, .25, -1.2 + e * 2.2], [s * 2.2, .25, -1.2 + e * 2.2]]), C('m', .95));
+  for (const s of [-1, 1]) m.loft([[[s * .6, -.1, -.4], [s * 2.2, -.15, -.6], [s * 2.2, .05, -.6], [s * .6, .1, -.4]], [[s * .6, -.1, .8], [s * 2.2, -.15, .6], [s * 2.2, .05, .6], [s * .6, .1, .8]]], C('v', .8));
+  return m;
+})();
+
+/* the driver's display, without what changes: grid, frame, labels */
+function paintClusterBg(S) {
+  const [bx, by, bw, bh] = CLUSTER_BOX;
+  const cv = document.createElement('canvas'); cv.width = Math.ceil(bw * S); cv.height = Math.ceil(bh * S);
+  const g = cv.getContext('2d'); g.setTransform(S, 0, 0, S, -bx * S, -by * S);
+  const scr = polyPath(POD_SCREEN);
+  g.save(); g.clip(scr);
+  g.fillStyle = grad(g, 0, 694, 0, 870, [['#0a0709', 0], ['#050305', 1]]); g.fillRect(bx, by, bw, bh);
+  g.fillStyle = g.createPattern(hexTile(C_RED, .05), 'repeat'); g.fillRect(bx, by, bw, bh);
+  g.fillStyle = 'rgba(255,84,73,.025)'; for (let y = 695; y < 870; y += 3) g.fillRect(bx, y, bw, 1);
+  const line = (pts, col, a, w = 1) => { g.strokeStyle = rgbaOf(col, a); g.lineWidth = w; g.stroke(polyPath(pts, false)); };
+  line([[300, 760], [500, 760]], C_RED, .35); line([[790, 760], [980, 760]], C_RED, .35);
+  line([[500, 768], [500, 856]], C_RED, .25); line([[792, 768], [792, 856]], C_RED, .25);
+  for (const [x, y, dx, dy] of [[278, 706, 1, 1], [1002, 706, -1, 1], [1002, 860, -1, -1], [278, 860, 1, -1]]) line([[x + dx * 18, y], [x, y], [x, y + dy * 12]], C_RED, .8, 1.5);
+  g.font = '600 10px Rajdhani, sans-serif'; g.fillStyle = rgbaOf(C_RED, .45);
+  g.fillText('PWR  ▸  RPM ×1000', 300, 756); g.textAlign = 'right'; g.fillText('NCT // DRV LINK', 980, 756);
+  g.textAlign = 'left'; g.fillStyle = rgbaOf(C_CYN, .35); g.fillText('ABS ON   TCS 02   ECU 4.17   ▮▮▮▯', 300, 866);
+  g.textAlign = 'right'; g.fillText('SYS NOMINAL', 980, 866);
+  g.restore();
+  return cv;
+}
+
+/* encoding is async: the picture and its placement go in together, and a stale one never lands */
+function setImage(el, cv, attrs = {}) {
+  const gen = el._gen = (el._gen || 0) + 1;
+  cv.toBlob(b => {
+    if (!b || !cabin || el._gen !== gen) return;
+    if (el._url) URL.revokeObjectURL(el._url);
+    el._url = URL.createObjectURL(b);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+    el.setAttribute('href', el._url);
+  });
+}
+/* paint for this screen's shape and size (again only if those changed) */
+function paintCockpit() {
+  const c = cabin;
+  if (!c) return;
+  const SW = stage.offsetWidth || innerWidth, SH = stage.offsetHeight || innerHeight;
+  const k = Math.min(SW / 1920, SH / 1080), half = Math.ceil(SW / k / 2) + 16, x0 = 960 - half, w = half * 2;
+  const S = Math.max(1, Math.min(4096 / w, 2, k * (devicePixelRatio || 1)));
+  const [bx, by, bw, bh] = CLUSTER_BOX;
+  const key = `${x0}/${S.toFixed(2)}`;
+  if (c.painted === key) return;
+  c.painted = key;
+  if (!c.fontsIn) {   // canvas text falls back to another font if this one isn't loaded yet
+    c.painted = null;
+    Promise.all(['600 12px Rajdhani', '700 12px Rajdhani'].map(f => document.fonts.load(f))).catch(() => {})
+      .then(() => { c.fontsIn = true; if (chase.on || ev.kind === 'getaway') paintCockpit(); });
+    return;
+  }
+  const { base, glow } = paintCabin(x0, w, S);
+  for (const [el, cv] of [[c.base, base], [c.glow, glow]]) setImage(el, cv, { x: x0, width: w });
+  setImage(c.wheelImg, paintWheel(S));
+  c.cluster.width = Math.ceil(bw * S); c.cluster.height = Math.ceil(bh * S);
+  c.cx = c.cluster.getContext('2d'); c.cx.setTransform(S, 0, 0, S, -bx * S, -by * S);
+  c.clusterBg = paintClusterBg(S); c.clusterT = 0;
+}
+function unpaintCockpit() {
+  if (!cabin) return;
+  cabin.painted = null; cabin.clusterBg = null;
+  for (const el of [cabin.base, cabin.glow, cabin.wheelImg]) { el._gen = (el._gen || 0) + 1; el.removeAttribute('href'); if (el._url) URL.revokeObjectURL(el._url); el._url = null; }
+}
+
+/* the driver's display, live: rev bar, speed, gear, fuel and oil, warning lamps, a pursuit radar */
+const RADAR_SPOTS = [[200, .62], [165, .8], [228, .45], [145, .55], [250, .7], [185, .35]];   // bearing (180 = dead astern), distance
+function drawCluster(now) {
+  const c = cabin, g = c.cx, w = world;
+  if (!g || !c.clusterBg) return;
+  const [bx, by, bw, bh] = CLUSTER_BOX;
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.cluster.width, c.cluster.height); g.drawImage(c.clusterBg, 0, 0); g.restore();
+  const cls = c.svg.classList;
+  if (cls.contains('dark')) { g.fillStyle = '#030203'; g.fill(polyPath(POD_SCREEN)); return; }
+  g.save(); g.clip(polyPath(POD_SCREEN));
+  if (cls.contains('emp')) {   // no picture, just interference
+    for (let i = 0; i < 26; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? '255,42,109' : '230,240,255'},${Math.random() * .25})`; g.fillRect(bx, by + Math.random() * bh, bw, 1 + Math.random() * 5); }
+    if (Math.random() < .6) { g.font = '700 30px Rajdhani, sans-serif'; g.textAlign = 'center'; g.fillStyle = RED; g.fillText('// SIGNAL LOST //', 640, 794); }
+    g.restore(); return;
+  }
+  const N = c.needles, t = now / 1000;
+  const glitchy = id => N[id].dead && Math.random() < .5;
+  // the rev bar
+  const rpmF = Math.max(0, Math.min(1, N.tach.v)), lit = Math.round(rpmF * 40);
+  for (let i = 0; i < 40; i++) {
+    const x = 300 + i * 17, f = i / 40, col = f < .7 ? C_CYN : f < .82 ? [252, 238, 10] : C_RED;
+    const seg = polyPath([[x, 736], [x + 6, 712], [x + 19, 712], [x + 13, 736]]);
+    if (i < lit) {
+      g.fillStyle = rgbaOf(col, .25); g.fillRect(x - 2, 708, 24, 32);
+      g.fillStyle = rgbaOf(col, .95); g.fill(seg);
+    } else { g.fillStyle = rgbaOf(col, .08); g.fill(seg); }
+  }
+  g.font = '600 11px Rajdhani, sans-serif'; g.textAlign = 'center';
+  for (let k = 1; k <= 8; k++) { g.fillStyle = k >= 7 ? rgbaOf(C_RED, .8) : rgbaOf(C_CYN, .5); g.fillText(String(k), 300 + k / 9 * 680 + 8, 750); }
+  // speed, with the colors split a little, like a cheap screen
+  const sp = N.speed.dead ? (Math.random() < .3 ? '---' : String(Math.round(Math.random() * 999))) : String(Math.round(N.speed.v * 320));
+  g.font = '700 86px Rajdhani, sans-serif'; g.textAlign = 'center';
+  g.globalCompositeOperation = 'lighter';
+  g.fillStyle = rgbaOf(C_RED, .5); g.fillText(sp, 637.5, 840);
+  g.fillStyle = rgbaOf(C_CYN, .5); g.fillText(sp, 642.5, 840);
+  g.globalCompositeOperation = 'source-over';
+  g.fillStyle = '#e8fcff'; g.fillText(sp, 640, 840);
+  g.font = '700 13px Rajdhani, sans-serif'; g.fillStyle = rgbaOf(C_CYN, .7); g.fillText('KM / H', 640, 858);
+  // gear
+  g.strokeStyle = rgbaOf(C_RED, .8); g.lineWidth = 1.5; g.stroke(polyPath([[724, 780], [770, 780], [776, 788], [776, 842], [724, 842]]));
+  g.font = '700 50px Rajdhani, sans-serif'; g.fillStyle = RED; g.fillText(String(w.gear || 'N'), 750, 830);
+  g.font = '600 10px Rajdhani, sans-serif'; g.fillStyle = rgbaOf(C_RED, .6); g.fillText('GEAR', 750, 776);
+  // fuel and oil, left
+  const bar = (label, v, y, val, col, id) => {
+    g.textAlign = 'left'; g.font = '700 13px Rajdhani, sans-serif'; g.fillStyle = rgbaOf(C_CYN, .75); g.fillText(label, 300, y);
+    g.textAlign = 'right'; g.fillStyle = N[id].dead ? (Math.random() < .5 ? RED : 'rgba(255,84,73,.3)') : '#e8fcff';
+    g.fillText(N[id].dead ? 'ERR' : val, 482, y);
+    for (let i = 0; i < 14; i++) {
+      const on = glitchy(id) ? Math.random() < .5 : i < Math.round(v * 14);
+      g.fillStyle = on ? rgbaOf(col(i / 14), .9) : rgbaOf(C_CYN, .08); g.fillRect(300 + i * 13, y + 5, 10, 6);
+    }
+  };
+  bar('FUEL', N.fuel.v, 778, Math.round(N.fuel.v * 100) + '%', f => f < .2 ? C_RED : C_CYN, 'fuel');
+  const oil = 50 + N.oil.v * 100;
+  bar('OIL  °C', N.oil.v, 804, String(Math.round(oil)), f => f > .75 ? C_RED : C_CYN, 'oil');
+  // warning lamps
+  ['CHK', 'OIL', 'BRK'].forEach((l, i) => {
+    const x = 372 + i * 40, on = c.lampOn[l], p = polyPath([[x, 820], [x + 34, 820], [x + 37, 823], [x + 37, 836], [x, 836]]);
+    if (on) { g.fillStyle = l === 'BRK' ? RED : '#ffb000'; g.fill(p); } else { g.strokeStyle = rgbaOf(C_CYN, .2); g.lineWidth = 1; g.stroke(p); }
+    g.font = '700 12px Rajdhani, sans-serif'; g.textAlign = 'center'; g.fillStyle = on ? '#140806' : rgbaOf(C_CYN, .3); g.fillText(l, x + 18.5, 832);
+  });
+  // pursuit radar, right: you in the middle, the units on your tail
+  const RX = 846, RY = 810, RR = 40, units = chase.heat ? Math.min(6, chase.heat + 1) : 0;
+  g.save(); g.beginPath(); g.arc(RX, RY, RR, 0, Math.PI * 2); g.clip();
+  g.fillStyle = 'rgba(255,84,73,.05)'; g.fillRect(RX - RR, RY - RR, RR * 2, RR * 2);
+  const sweep = (t * 2.2) % (Math.PI * 2);
+  g.fillStyle = rgbaOf(C_RED, .18); g.beginPath(); g.moveTo(RX, RY); g.arc(RX, RY, RR, sweep - .7, sweep); g.closePath(); g.fill();
+  g.strokeStyle = rgbaOf(C_RED, .9); g.lineWidth = 1; g.beginPath(); g.moveTo(RX, RY); g.lineTo(RX + Math.cos(sweep) * RR, RY + Math.sin(sweep) * RR); g.stroke();
+  for (let i = 0; i < units; i++) {
+    const [deg, d] = RADAR_SPOTS[i], a = (deg - 90) * Math.PI / 180 + Math.sin(t * .7 + i) * .08, dist = RR * (d - chase.heat * .04 + Math.sin(t * .5 + i * 2) * .04);
+    const since = ((sweep - a) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2), glow = Math.max(.25, 1 - since / 4);
+    g.fillStyle = rgbaOf(C_RED, glow); g.beginPath(); g.arc(RX + Math.cos(a) * dist, RY + Math.sin(a) * dist, 3.5, 0, Math.PI * 2); g.fill();
+  }
+  g.restore();
+  g.strokeStyle = rgbaOf(C_RED, .45); g.lineWidth = 1;
+  for (const rr of [RR, RR * .66, RR * .33]) { g.beginPath(); g.arc(RX, RY, rr, 0, Math.PI * 2); g.stroke(); }
+  g.beginPath(); g.moveTo(RX - RR, RY); g.lineTo(RX + RR, RY); g.moveTo(RX, RY - RR); g.lineTo(RX, RY + RR); g.strokeStyle = rgbaOf(C_RED, .2); g.stroke();
+  g.fillStyle = '#e8fcff'; g.beginPath(); g.moveTo(RX, RY - 6); g.lineTo(RX + 4, RY + 4); g.lineTo(RX - 4, RY + 4); g.closePath(); g.fill();
+  g.textAlign = 'right'; g.font = '700 13px Rajdhani, sans-serif'; g.fillStyle = units ? RED : rgbaOf(C_CYN, .5);
+  g.fillText(units ? 'PURSUIT' : 'CLEAR', 980, 782);
+  g.font = '600 11px Rajdhani, sans-serif'; g.fillText(units ? `${pad(units)} UNITS` : '--', 980, 795);
+  const d = new Date();
+  g.font = '700 19px Rajdhani, sans-serif'; g.fillStyle = '#e8fcff'; g.fillText(`${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`, 980, 815);
+  // cracks from rounds through the dash
+  g.strokeStyle = 'rgba(230,240,255,.6)'; g.lineWidth = 1.2;
+  for (const p of c.clusterCracks) g.stroke(p);
+  // now and then (more often when shot up) a band of the picture slips sideways
+  if (Math.random() < .03 + c.damage * .01) {
+    const y = by + Math.random() * bh, hh = 4 + Math.random() * 14, sx = (Math.random() - .5) * 24;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    const Sx = c.cluster.width / bw;
+    g.drawImage(c.cluster, 0, (y - by) * Sx, c.cluster.width, hh * Sx, sx * Sx, (y - by) * Sx, c.cluster.width, hh * Sx);
+  }
+  g.restore();
+}
+
+/* ---------------------------------------------------------------- the cockpit */
+let cabin = null;
+
+function buildCockpit() {
+  if (cabin) return;
+  const box = $('cockpit');
+  const mirrorCops = [905, 1012, 862, 1058].map((x, i) => `<g class="cop" transform="translate(${x} ${156 - (i > 1 ? 6 : 0)}) scale(${i > 1 ? .7 : 1})">
+      <path class="cop-body" d="M -17 7 L 17 7 L 15 -1 L 9 -8 L -9 -8 L -15 -1 Z M -15 -1 L 15 -1 M -9 -8 L -7 -1 M 9 -8 L 7 -1 M -17 7 L -7 -1 M 17 7 L 7 -1"/>
+      <rect class="lb-r" x="-9" y="-11" width="8" height="3"/><rect class="lb-b" x="1" y="-11" width="8" height="3"/>
+      <circle class="hl-g" cx="-11" cy="3" r="5"/><circle class="hl-g" cx="11" cy="3" r="5"/><circle class="hl" cx="-11" cy="3" r="2"/><circle class="hl" cx="11" cy="3" r="2"/></g>`).join('');
+  box.innerHTML = `<canvas id="world"></canvas>
+  <svg class="cabin" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMax meet">
+    <defs>
+      <clipPath id="glass-clip"><path d="${polyD(glassPts())}"/></clipPath>
+      <clipPath id="mirror-clip"><rect x="822" y="118" width="276" height="66" rx="4"/></clipPath>
+      <linearGradient id="mirror-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d0820"/><stop offset="1" stop-color="#1c0f2a"/></linearGradient>
+      <linearGradient id="mglare" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="rgba(255,255,255,.12)"/><stop offset=".4" stop-color="rgba(255,255,255,.03)"/><stop offset=".41" stop-color="rgba(255,255,255,0)"/></linearGradient>
+      <pattern id="scan" width="4" height="3" patternUnits="userSpaceOnUse"><rect width="4" height="1" fill="rgba(0,0,0,.4)"/></pattern>
+      <linearGradient id="glare" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="rgba(255,255,255,0)"/><stop offset=".5" stop-color="rgba(220,230,255,.055)"/><stop offset="1" stop-color="rgba(255,255,255,0)"/></linearGradient>
+      <radialGradient id="smudge"><stop offset="0" stop-color="rgba(220,230,255,.06)"/><stop offset="1" stop-color="rgba(220,230,255,0)"/></radialGradient>
+    </defs>
+    <g class="glare" clip-path="url(#glass-clip)">
+      <path d="M 330 92 L 560 92 L 210 652 L -20 652 Z" fill="url(#glare)"/><path d="M 1200 92 L 1320 92 L 1030 652 L 910 652 Z" fill="url(#glare)" opacity=".7"/>
+      <ellipse cx="720" cy="300" rx="170" ry="90" fill="url(#smudge)"/><ellipse cx="1430" cy="430" rx="130" ry="70" fill="url(#smudge)"/><ellipse cx="1090" cy="540" rx="220" ry="60" fill="url(#smudge)"/>
+    </g>
+    <g id="cracks" clip-path="url(#glass-clip)"></g>
+    <image class="cab-base" x="0" y="0" width="1920" height="1080" preserveAspectRatio="none"/>
+    <image class="cab-glow" x="0" y="0" width="1920" height="1080" preserveAspectRatio="none"/>
+    <path class="pillar-edge" d="M 258 92 L 62 660"/><path class="pillar-edge" d="M 1662 92 L 1858 660"/>
+    <path class="mirror" d="${polyD(MIRROR)}"/>
+    <g clip-path="url(#mirror-clip)" id="mirror">
+      <rect x="822" y="118" width="276" height="66" fill="url(#mirror-g)"/>
+      <path d="M 960 150 L 1100 190 L 820 190 Z" fill="#120b1a"/>
+      ${mirrorCops}
+      <rect x="822" y="118" width="276" height="66" fill="url(#scan)"/>
+      <rect x="822" y="118" width="276" height="66" fill="url(#mglare)"/>
+      <text class="cam" x="830" y="131">REAR CAM</text><text class="cam rec" x="1090" y="131" text-anchor="end">● REC</text>
+    </g>
+    <g id="charm"><path class="chain" d="M 1060 198 L 1060 238"/><path class="tag" d="M 1060 238 L 1077 248 L 1077 272 L 1060 282 L 1043 272 L 1043 248 Z"/><path class="tag-in" d="M 1060 245 L 1071 252 L 1071 268 L 1060 275 L 1049 268 L 1049 252 Z"/><text class="tag-t" x="1060" y="265">07</text></g>
+    <g class="radio" transform="translate(${RADIO_AT.x} ${RADIO_AT.y}) scale(${RADIO_AT.s}) translate(-1194 -712)">
+    <path class="radio-bg" d="${polyD(RADIO)}"/>
+    <path class="screen" d="${polyD(RADIO)}"/>
+    <g class="screen-txt">
+      <path class="scr-bar" d="M 1236 722 L 1716 722 L 1716 750 L 1208 750 Z"/>
+      <text class="scr-head" x="1244" y="742">NCPD DISPATCH // CH.07</text><text class="scr-live" x="1706" y="742" text-anchor="end">● LIVE</text>
+      ${[0, 1, 2, 3, 4].map(i => `<text class="scr-line" x="1244" y="${778 + i * 27}"></text>`).join('')}
+      <text class="scr-foot" x="1244" y="918"></text>
+    </g>
+    <g class="leds">${[0, 1, 2, 3, 4, 5].map(i => `<path d="M ${1240 + i * 76} 944 L ${1300 + i * 76} 944 L ${1296 + i * 76} 952 L ${1236 + i * 76} 952 Z" class="${['l-c', 'l-m', 'l-y'][i % 3]}"/>`).join('')}</g>
+    </g>
+    <text id="hud-msg" x="960" y="500"></text>
+    <g class="whud">
+      <text id="hud-heat" x="760" y="566" text-anchor="end"></text>
+      <text id="hud-speed" x="960" y="574"></text><text class="hud-unit" x="1012" y="574">KM/H</text>
+      <text id="hud-units" x="1160" y="566"></text>
+    </g>
+  </svg>
+  <svg class="cluster-svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMax meet">
+    <foreignObject x="${CLUSTER_AT[0]}" y="${CLUSTER_AT[1]}" width="${CLUSTER_BOX[2]}" height="${CLUSTER_BOX[3]}"><canvas id="cluster"></canvas></foreignObject>
+  </svg>
+  <svg class="wheel-svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMax meet">
+    <image class="wheel-img" x="${YOKE_BOX[0]}" y="${YOKE_BOX[1]}" width="${YOKE_BOX[2]}" height="${YOKE_BOX[3]}"/>
+    <g class="shift">${shiftLeds()}</g>
+  </svg>
+  <div class="wash" id="wash-r"></div><div class="wash" id="wash-b"></div><div class="wash" id="wash-w"></div><div class="wash" id="wash-o"></div>`;
+  const q = sel => box.querySelector(sel);
+  world.cv = q('#world');
+  cabin = {
+    svg: q('.cabin'), cracks: q('#cracks'), wheel: q('.wheel-svg'), mirror: q('#mirror'),
+    base: q('.cab-base'), glow: q('.cab-glow'), wheelImg: q('.wheel-img'), cluster: q('#cluster'), clusterSvg: q('.cluster-svg'), charm: q('#charm'),
+    leds: [...box.querySelectorAll('.sl')],
+    cops: [...box.querySelectorAll('.cop')], lines: [...box.querySelectorAll('.scr-line')], foot: q('.scr-foot'),
+    hud: { msg: q('#hud-msg'), heat: q('#hud-heat'), speed: q('#hud-speed'), units: q('#hud-units') },
+    wash: { r: q('#wash-r'), b: q('#wash-b'), w: q('#wash-w'), o: q('#wash-o') },
+    needles: {}, lampOn: {}, clusterCracks: [], feed: [], set: new Map(),
+  };
+  for (const id of ['fuel', 'oil', 'tach', 'speed']) cabin.needles[id] = { v: 0, dead: false };
+  resetCabin();
+}
+
+/* everything the last chase did to the car: cracks, dead readouts, lamps */
+function resetCabin() {
+  const c = cabin;
+  if (!c) return;
+  c.cracks.replaceChildren();
+  c.clusterCracks = [];
+  for (const n of Object.values(c.needles)) { n.dead = false; n.v = 0; }
+  c.lampOn = {};
+  c.holes = 0; c.damage = 0; c.sweepT = 0; c.msgUntil = 0; c.nextHud = 0; c.feed = []; c.mirrorN = -1; c.phase = '';
+  c.swing = 0; c.swingV = 0; c.clusterT = 0;
+  c.svg.classList.remove('dark', 'emp');
+  c.svg.style.transform = ''; c.clusterSvg.style.transform = ''; c.wheel.style.transform = '';
+  c.svg.classList.remove('sr', 'sb');
+  for (const l of c.lines) l.textContent = '';
+  setAttr(c.foot, 'text', '');
+  for (const w of Object.values(c.wash)) w.style.opacity = 0;
+  c.set.clear();
+}
+
+/* change an attribute (or text) only when it differs: most frames move nothing */
+function setAttr(el, name, v) {
+  const key = cabin.set.get(el) || {};
+  if (key[name] === v) return;
+  key[name] = v; cabin.set.set(el, key);
+  if (name === 'text') el.textContent = v;
+  else if (name === 'opacity') el.style.opacity = v;
+  else el.setAttribute(name, v);
+}
+
+const GEARS = [0, 118, 74, 52, 41, 34, 29];   // rpm per km/h in each gear
+function updateCockpit(now, dt) {
+  const c = cabin, w = world;
+  if (!c) return;
+  const sweep = c.sweepT ? Math.min(1, (now - c.sweepT) / 1500) : 1, sw = sweep < 1 ? Math.sin(Math.PI * sweep) : null;
+  // the gearbox: shift up past 7600 rpm, down under 3900
+  let rpm = w.speed * GEARS[w.gear];
+  if (rpm > 7600 && w.gear < 6) { w.gear++; rpm = w.speed * GEARS[w.gear]; }
+  else if (rpm < 3900 && w.gear > 2) { w.gear--; rpm = w.speed * GEARS[w.gear]; }
+  const off = w.emp > .5, dark = off || c.svg.classList.contains('dark');
+  const target = {
+    speed: w.speed / 320, tach: Math.max(900, rpm) / 9000 + rnd(-.006, .006),
+    oil: (92 + c.damage * 3 + 5 * Math.sin(now / 9000) - 50) / 100, fuel: .93 - .66 * chaseProgress(),
+  };
+  for (const [id, v] of Object.entries(target)) {
+    const n = c.needles[id];
+    const t = off ? 0 : sw != null ? sw : n.dead ? n.v + rnd(-.004, .004) : v;
+    n.v += (t - n.v) * Math.min(1, dt * (off ? 3 : 7));
+  }
+  const j = w.shake * 9, jx = j > .3 ? rnd(-j, j).toFixed(1) : 0, jy = j > .3 ? rnd(-j, j).toFixed(1) : 0;
+  c.svg.style.transform = c.clusterSvg.style.transform = j > .3 ? `translate(${jx}px, ${jy}px)` : '';
+  c.wheel.style.transform = `translate(${jx}px, ${jy}px) rotate(${(w.steer * 1.6).toFixed(1)}deg)`;
+
+  // the yoke's shift lights: cyan, yellow, red, then all red flashing at the limiter
+  const revs = sw != null ? sw * 7600 : rpm;
+  const litN = dark ? 0 : Math.max(0, Math.min(SHIFT_N, Math.round((revs - 4800) / 2800 * SHIFT_N)));
+  const flash = !dark && revs > 7350 && (now % 160) < 80;
+  c.leds.forEach((el, i) => setAttr(el, 'class', 'sl' + (flash ? ' on-r' : i < litN ? (i < 4 ? ' on-c' : i < 8 ? ' on-y' : ' on-r') : '')));
+  // the charm on the mirror swings with the steering and the hits
+  const tgt = Math.max(-25, Math.min(25, -w.steer * 5)) + (w.shake > .3 ? rnd(-10, 10) * w.shake : 0);
+  c.swingV += ((tgt - c.swing) * 30 - c.swingV * 2.4) * Math.min(dt, .1); c.swing += c.swingV * Math.min(dt, .1);
+  setAttr(c.charm, 'transform', `rotate(${c.swing.toFixed(1)} 1060 198)`);
+
+  // sirens: red twice, blue twice, as strong as the heat
+  chase.siren += ((chase.heat ? .16 + chase.heat * .075 : 0) - chase.siren) * Math.min(1, dt * .8);
+  const ph = (now / 1150) % 1, red = ph < .1 || (ph > .2 && ph < .3), blue = (ph > .5 && ph < .6) || (ph > .7 && ph < .8);
+  setAttr(c.wash.r, 'opacity', red ? chase.siren.toFixed(2) : 0);
+  setAttr(c.wash.b, 'opacity', blue ? chase.siren.toFixed(2) : 0);
+  setAttr(c.wash.w, 'opacity', w.av && w.av.light ? (w.av.light * .5 * (.85 + Math.random() * .15)).toFixed(2) : 0);
+  const tun = w.tunnel && w.tunnel.mode !== 'in';
+  setAttr(c.wash.o, 'opacity', tun ? (.1 + .14 * Math.max(0, Math.sin((w.dist % 12) / 12 * Math.PI * 2))).toFixed(2) : 0);
+  const phase = red ? 'r-on' : blue ? 'b-on' : '';
+  if (c.phase !== phase) {
+    c.mirror.classList.remove('r-on', 'b-on'); if (phase) c.mirror.classList.add(phase); c.phase = phase;
+    // the siren light catches the chrome and trim
+    c.svg.classList.toggle('sr', red && chase.siren > .1); c.svg.classList.toggle('sb', blue && chase.siren > .1);
+  }
+  const cops = chase.siren > .05 ? Math.min(4, Math.max(1, chase.heat)) : 0;
+  if (c.mirrorN !== cops) { c.mirrorN = cops; c.cops.forEach((el, i) => el.style.display = i < cops ? '' : 'none'); }
+
+  // the driver's display, about 15 times a second
+  if (now - c.clusterT > 66) { c.clusterT = now; drawCluster(now); }
+
+  // lamps and the windshield readout, a few times a second
+  if (now < c.nextHud) return;
+  c.nextHud = now + 250;
+  c.lampOn = { CHK: c.damage >= 3, OIL: c.damage >= 7 || (w.emp > 0 && w.emp < .5), BRK: w.target < w.speed - 12 };
+  const h = chase.heat;
+  setAttr(c.hud.speed, 'text', String(Math.round(w.speed)));
+  setAttr(c.hud.heat, 'text', h ? 'HEAT ' + '▰'.repeat(h) + '▱'.repeat(5 - h) : '');
+  setAttr(c.hud.units, 'text', h ? `${pad(h + 1)} UNITS` : '');
+  if (c.msgUntil && Date.now() > c.msgUntil) { c.msgUntil = 0; setAttr(c.hud.msg, 'text', ''); }
+  setAttr(c.foot, 'text', h ? `TRACKING ${pad(h + 1)} UNITS // BOUNTY ${(h * 5000).toLocaleString('en-US')} €$` : 'NO ACTIVE PURSUIT');
+}
+
+function hudMsg(text, ms = 4000) {
+  if (!cabin) return;
+  setAttr(cabin.hud.msg, 'text', text);
+  cabin.msgUntil = Date.now() + ms;
+}
+function heat(d) { chase.heat = Math.max(1, Math.min(5, chase.heat + d)); }
+
+/* ---------------------------------------------------------------- damage */
+/* a crack web: arms out from the point of impact, joined by rings near the middle */
+function crackPath(x, y, size) {
+  const n = 7 + (Math.random() * 6 | 0), arms = [], f = v => v.toFixed(1);
+  let d = '';
+  for (let i = 0; i < n; i++) {
+    let a = i / n * Math.PI * 2 + rnd(-.3, .3), px = x, py = y;
+    const len = size * rnd(.45, 1), segs = 4 + (Math.random() * 4 | 0), pts = [[x, y]];
+    for (let s = 0; s < segs; s++) { a += rnd(-.25, .25); px += Math.cos(a) * len / segs; py += Math.sin(a) * len / segs; pts.push([px, py]); }
+    arms.push(pts);
+    d += 'M' + pts.map(p => f(p[0]) + ' ' + f(p[1])).join('L');
+    if (Math.random() < .5) {
+      const p = pts[2], b = a + (Math.random() < .5 ? -1 : 1) * rnd(.5, 1.1);
+      d += `M${f(p[0])} ${f(p[1])}L${f(p[0] + Math.cos(b) * len * .25)} ${f(p[1] + Math.sin(b) * len * .25)}`;
+    }
+  }
+  for (const k of [1, 2]) for (let i = 0; i < n; i++) {
+    if (Math.random() < .3) continue;
+    const a = arms[i][k], b = arms[(i + 1) % n][k];
+    d += `M${f(a[0])} ${f(a[1])}L${f(b[0])} ${f(b[1])}`;
+  }
+  return d;
+}
+const svgEl = (tag, attrs) => {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  return el;
+};
+
+function inPoly(pts, x, y) {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [xi, yi] = pts[i], [xj, yj] = pts[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+/* a round through the windshield: a flash, a hole and a crack web that stays until the chase ends */
+function hit(big = false) {
+  const c = cabin;
+  if (!c) return;
+  let x, y;
+  do { x = rnd(150, 1770); y = rnd(110, 600); } while (!inPoly(glassPts(), x, y) || (x > 780 && x < 1140 && y < 220));   // on the glass, not the mirror
+  world.shake = Math.max(world.shake, big ? 1.4 : .8);
+  world.split = 1;
+  const flash = svgEl('circle', { cx: x, cy: y, r: big ? 90 : 46, class: 'hitflash' });
+  c.cracks.append(flash);
+  requestAnimationFrame(() => requestAnimationFrame(() => flash.style.opacity = 0));
+  setTimeout(() => flash.remove(), 500);
+  if (c.holes >= 14 && !big) return;
+  c.holes++; c.damage++;
+  const g = svgEl('g', {});
+  g.append(svgEl('path', { d: crackPath(x, y, big ? rnd(260, 380) : rnd(70, 170)), class: 'crack' }));
+  if (!big) {
+    g.append(svgEl('circle', { cx: x, cy: y, r: 15, class: 'frost' }));
+    g.append(svgEl('circle', { cx: x, cy: y, r: rnd(3.5, 5.5), class: 'hole' }));
+  }
+  c.cracks.append(g);
+}
+
+/* a round into the dash: the display cracks over one readout, and that readout dies */
+const READOUTS = { fuel: [400, 784], oil: [400, 810], speed: [640, 812] };
+function gaugeHit() {
+  const c = cabin, alive = ['fuel', 'oil', 'speed'].filter(id => !c.needles[id].dead);
+  if (!alive.length) return;
+  const id = pick(alive), [x, y] = READOUTS[id];
+  c.clusterCracks.push(new Path2D(crackPath(x + rnd(-30, 30), y + rnd(-8, 8), 120)));
+  c.needles[id].dead = true;
+  c.damage += 2;
+  world.shake = Math.max(world.shake, 1);
+}
+
+/* ---------------------------------------------------------------- the dispatch radio */
+const UNITS = ['4-ADAM', '2-LINCOLN', '7-MARY', '9-NORA', '3-KING', '6-EDWARD'];
+const suspect = () => ((lastStats && lastStats.user) || 'UNKNOWN').toUpperCase();
+const CHATTER = [
+  'DISPATCH: ALL UNITS, 10-80 IN PROGRESS. SKYWAY 7 NORTHBOUND.',
+  '{unit}: SUSPECT VEHICLE IS A BLACK TWO-DOOR. NO PLATES.',
+  "{unit}: HE'S DOING {speed} ON A WET DECK.",
+  "DISPATCH: SUSPECT ID'D AS {user}. CONSIDER ARMED.",
+  'DISPATCH: BOUNTY POSTED. CONTRACTORS ON CALL, RESPOND.',
+  'DISPATCH: ANY FIXER-ON-CALL NEAR SKYWAY 7?',
+  '{unit}: CIVVIES EVERYWHERE. HOLDING FIRE.',
+  'DISPATCH: ROADBLOCK REQUESTED AT EXIT 14.',
+  "{unit}: ROADBLOCK WON'T HOLD HIM.",
+  '{unit}: LOSING GROUND. THAT THING IS QUICK.',
+  'DISPATCH: KEEP HIM OFF THE DOWNTOWN RAMPS.',
+  '{unit}: REQUESTING BACKUP. CODE 3.',
+  "{unit}: I'VE GOT EYES ON HIM. LANE TWO.",
+  'DISPATCH: TRAFFIC CAMS ARE TRACKING. STAY ON HIM.',
+];
+function say(text, cls = '') {
+  const c = cabin;
+  if (!c || !chase.on) return;
+  text = text.replace('{user}', suspect()).replace('{unit}', pick(UNITS)).replace('{speed}', Math.round(world.speed) + ' KM/H').toUpperCase();
+  // wrap to the screen's width
+  const words = text.split(' '), lines = [''];
+  for (const wd of words) {
+    if ((lines[lines.length - 1] + ' ' + wd).trim().length > 36) lines.push(wd);
+    else lines[lines.length - 1] = (lines[lines.length - 1] + ' ' + wd).trim();
+  }
+  lines.forEach((l, i) => c.feed.push({ text: l, cls, n: 0, head: !i }));
+  // whole messages scroll off, never half of one
+  while (c.feed.length > 5 || (c.feed.length && !c.feed[0].head)) c.feed.shift();
+  if (!c.typing) typeFeed();
+}
+function typeFeed() {
+  const c = cabin;
+  c.typing = null;
+  if (!chase.on) return;
+  let more = false;
+  c.feed.forEach((l, i) => {
+    if (l.n < l.text.length) { l.n = Math.min(l.text.length, l.n + 3); more = more || l.n < l.text.length; }
+    setAttr(c.lines[i], 'text', l.text.slice(0, l.n));
+    setAttr(c.lines[i], 'class', 'scr-line ' + l.cls);
+  });
+  for (let i = c.feed.length; i < 5; i++) setAttr(c.lines[i], 'text', '');
+  if (more) c.typing = setTimeout(typeFeed, 40);
+}
+
+/* ---------------------------------------------------------------- the chase on and off */
+function applyChase(on) {
+  const root = document.documentElement;
+  if (chase.on === on) return;
+  chase.on = on;
+  chase.token = on ? {} : null;
+  if (on) {
+    buildCockpit();
+    paintCockpit();
+    resetCabin();
+    world.reset();
+    world.resize();
+    Object.assign(chase, { heat: 2, siren: 0, busy: false, nextBeat: Date.now() + rnd(40000, 70000), nextChatter: Date.now() + 2500 });
+    root.dataset.getaway = '';
+  } else {
+    delete root.dataset.getaway;
+    resetCabin();
+    unpaintCockpit();
+    if (world.city) for (const l of world.city) l.cache = null;   // the layer pictures are the big memory
+  }
+  setAnimating(shouldAnimate());
+}
+
+function setChase(state) {
+  chase.state = state;
+  applyChase(chaseNow());
+  if (!chase.local && !CONFIG.mock) fetch(`/api/chase?start=${state.start / 1000}&until=${state.until / 1000}`, { method: 'POST', cache: 'no-store' }).catch(() => {});
+}
+
+/* take the backend's chase (another screen started one, or a reload mid-chase) */
+function adoptChase(ch) {
+  if (chase.local || ev.kind === 'getaway') return;
+  const key = ch ? ch.start + '@' + ch.until : '';
+  if (seenDue.chase === key) return;
+  seenDue.chase = key;
+  chase.state = ch ? { start: ch.start * 1000, until: ch.until * 1000 } : null;
+  applyChase(chaseNow());
+}
+
+/* twice a second: the radio chatters, and every minute or two something happens */
+function chaseTick() {
+  if (!chase.on || !shouldAnimate() || alertState.on || ev.running) return;
+  const now = Date.now();
+  if (now >= chase.nextChatter) { say(pick(CHATTER)); chase.nextChatter = now + rnd(20000, 45000); }
+  if (!chase.busy && now >= chase.nextBeat && chase.state && chase.state.until - now > 75000) runBeat();
+}
+async function runBeat() {
+  const name = pick(Object.keys(BEATS).filter(n => n !== chase.lastBeat)), token = chase.token;
+  chase.lastBeat = name; chase.busy = true;
+  const wait = ms => plainWait(ms).then(() => { if (chase.token !== token) throw new Abort(); });
+  const until = async (ok, ms) => { for (let t = 0; t < ms && !ok(); t += 250) await wait(250); };
+  try { await BEATS[name](wait, until); }
+  catch (e) { if (!(e instanceof Abort)) console.error('chase beat', name, e); }
+  finally {
+    if (chase.token === token) { chase.busy = false; chase.nextBeat = Date.now() + rnd(...CONFIG.getaway.beatSec) * 1000; }
+  }
+}
+
+/* the big moments of a chase, one every minute or two */
+const BEATS = {
+  async gunfire(wait) {
+    say('{unit}: SHOTS FIRED, SHOTS FIRED!', 'hot');
+    heat(1);
+    await wait(rnd(700, 1500));
+    for (let i = 2 + (Math.random() * 4 | 0); i > 0; i--) { hit(); await wait(rnd(120, 450)); }
+    if (Math.random() < .35) { await wait(300); gaugeHit(); }
+    world.target = rnd(228, 250);
+    await wait(5000);
+    world.target = rnd(195, 215);
+  },
+  async searchlight(wait) {
+    say('DISPATCH: AV-9 ON STATION OVER SKYWAY 7.');
+    await wait(3000);
+    world.av = { t: 0, dur: 16, light: 0 };
+    say('AV-9: HAVE VISUAL. LIGHTING HIM UP.', 'hot');
+    heat(1);
+    hudMsg('⚠ AERIAL UNIT', 5000);
+    await wait(16500);
+    world.av = null;
+  },
+  async tunnel(wait, until) {
+    say("{unit}: HE'S HEADING FOR THE UNDERPASS!");
+    world.tunnel = { mode: 'in', zp: 380, len: rnd(1100, 1600) };
+    await until(() => !world.tunnel, 90000);
+    world.tunnel = null;
+    say('{unit}: LOST VISUAL IN THE UNDERPASS.', 'ok');
+    heat(-1);
+  },
+  async truck(wait, until) {
+    for (const c of world.cars) if (Math.abs(c.x - world.laneX) < 1.6) c.z = -1;   // clear the lane for it
+    const truck = { z: 320, x: world.laneX, v: 12, big: true, late: true };
+    world.cars.push(truck);
+    await until(() => truck.passed || truck.z < 3, 40000);
+    if (!truck.passed) return;
+    if (Math.random() < .6) { await wait(150); hit(true); }
+    await wait(1200);
+    say('{unit}: HE THREADED THE TRUCKS. JESUS.');
+  },
+  async emp(wait) {
+    say('DISPATCH: EMP DRONE AUTHORIZED. STOP THAT CAR.', 'hot');
+    await wait(2800);
+    hudMsg('⚠ EMP', 2500);
+    world.emp = 1; cabin.svg.classList.add('emp'); world.target = 140;
+    await wait(rnd(2200, 3200));
+    for (const ms of [120, 90, 200, 80, 140]) { cabin.svg.classList.toggle('emp'); world.emp = world.emp ? 0 : 1; await wait(ms); }
+    cabin.svg.classList.remove('emp'); world.emp = .3; await wait(1500); world.emp = 0;
+    world.target = 210;
+    say("{unit}: HE'S STILL MOVING. HARDENED RIG.");
+  },
+  async pit(wait) {
+    say('DISPATCH: ALL UNITS, CODE 3. BOX HIM IN.', 'hot');
+    heat(1);
+    await wait(4000);
+    world.shake = 1; world.laneX = pick(LANES.filter(x => x !== world.laneX));
+    await wait(700);
+    world.shake = .7;
+    await wait(1600);
+    say('{unit}: PIT FAILED! HE SHOOK US OFF.');
+    world.target = rnd(225, 245);
+    await wait(5000);
+    world.target = rnd(195, 215);
+  },
+};
+
+/* the HUD's own pieces, as they fall out and fly back in */
+const hudPieces = () => [...stage.children].flatMap(el => el.id === 'mid' || el.id === 'procs' ? [...el.children] : [el])
+  .filter(el => !['event', 'corp-desk', 'cockpit'].includes(el.id) && !el.classList.contains('toast') && el.offsetParent);
+function settlePieces() {
+  for (const p of hudPieces()) { p.style.transition = ''; p.style.transform = ''; p.style.opacity = ''; }
+}
+
+const GETAWAY = {
+  /* the glass breaks: two impacts crack the HUD, it falls away, and you're doing 170 on a skyway */
+  async breakout(box, wait) {
+    const root = document.documentElement;
+    ev.cleanup.push(() => {
+      root.classList.remove('hud-fall'); stage.style.opacity = ''; settlePieces();
+      if (cabin) cabin.svg.classList.remove('dark');
+      if (!ev.override.taken) applyChase(chaseNow());
+    });
+    buildCockpit(); paintCockpit();   // ready before the car is shown
+    for (const o of [.4, 1, .25, .9, .55, 1]) { stage.style.opacity = o; await wait(rnd(50, 120)); }
+    stage.style.opacity = '';
+    const SW = stage.offsetWidth, SH = stage.offsetHeight;
+    const web = svgEl('svg', { viewBox: `0 0 ${SW} ${SH}`, class: 'breakweb' });
+    const flash = document.createElement('div');
+    flash.className = 'gflash';
+    box.append(web, flash);
+    const pieces = hudPieces();
+    for (const [x, y] of [[rnd(.25, .45) * SW, rnd(.3, .6) * SH], [rnd(.55, .75) * SW, rnd(.35, .65) * SH]]) {
+      const path = svgEl('path', { d: crackPath(x, y, SW * .55), pathLength: 1, class: 'breakcrack' });
+      web.append(path, svgEl('circle', { cx: x, cy: y, r: 9, class: 'breakhole' }));
+      flash.style.transition = 'none'; flash.style.opacity = .85;
+      requestAnimationFrame(() => requestAnimationFrame(() => { flash.style.transition = ''; flash.style.opacity = 0; path.style.strokeDashoffset = 0; }));
+      for (let i = 0; i < 5; i++) {
+        for (const p of pieces) p.style.transform = `translate(${rnd(-9, 9).toFixed(1)}px, ${rnd(-9, 9).toFixed(1)}px)`;
+        await wait(45);
+      }
+      for (const p of pieces) p.style.transform = '';
+      await wait(900);
+    }
+    // it gives: the pieces drop out of the frame and the car is behind them
+    setChase({ start: Date.now(), until: Date.now() + CONFIG.getaway.minutes * 60000 });
+    ev.override.taken = true;
+    root.classList.add('hud-fall');
+    cabin.svg.classList.add('dark');
+    const fall = (el, extra = 0) => {
+      el.style.transition = `transform ${rnd(1.1, 1.6).toFixed(2)}s cubic-bezier(.5,0,.9,.55) ${(rnd(0, .35) + extra).toFixed(2)}s`;
+      el.style.transform = `translate(${rnd(-160, 160).toFixed(0)}px, ${SH + 300}px) rotate(${rnd(-40, 40).toFixed(0)}deg)`;
+    };
+    for (let i = 0; i < 26; i++) {   // loose shards of the HUD's glass
+      const x = rnd(.1, .9) * SW, y = rnd(.1, .8) * SH, s = rnd(30, 110), f = v => v.toFixed(0);
+      const shard = svgEl('polygon', { points: `${f(x)},${f(y)} ${f(x + rnd(-s, s))},${f(y + rnd(-s, s))} ${f(x + rnd(-s, s))},${f(y + rnd(-s, s))}`, class: 'shard' });
+      shard.style.transformBox = 'fill-box'; shard.style.transformOrigin = 'center';
+      web.append(shard);
+    }
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      for (const p of pieces) fall(p);
+      for (const s of web.querySelectorAll('.shard')) fall(s, .1);
+      web.style.transition = 'opacity .9s ease .6s'; web.style.opacity = 0;
+    }));
+    await wait(2100);
+    root.classList.remove('hud-fall');
+    settlePieces();
+    box.replaceChildren();
+    // the dash comes up, needles sweep, and the radio is already on
+    for (const ms of [140, 80, 220, 60]) { cabin.svg.classList.toggle('dark'); await wait(ms); }
+    cabin.svg.classList.remove('dark');
+    cabin.sweepT = performance.now();
+    world.target = 215;
+    hudMsg('PURSUIT', 5000);
+    await wait(1600);
+    say('DISPATCH: ALL UNITS, 10-80 IN PROGRESS. SKYWAY 7 NORTHBOUND.', 'hot');
+    await wait(4200);
+    say('{unit}: IN PURSUIT. HE IS NOT STOPPING.');
+    await wait(3000);
+  },
+
+  /* time's up: he dives down-level, the NCPD loses him, and the glass comes back together */
+  async escape(box, wait) {
+    ev.cleanup.push(() => { applyChase(false); settlePieces(); });
+    chase.token = {};   // a beat still running stops at its next pause
+    world.av = null; world.emp = 0; cabin.svg.classList.remove('emp');
+    say("{unit}: HE'S DIVING DOWN-LEVEL!", 'hot');
+    world.tunnel = { mode: 'in', zp: 300, len: Infinity };
+    world.target = 190;
+    for (let i = 0; i < 48 && world.tunnel && world.tunnel.mode === 'in'; i++) await wait(250);
+    await wait(1500);
+    chase.heat = 0;
+    say("{unit}: LOST HIM. HE'S GONE UNDER.");
+    world.target = 120;
+    await wait(3000);
+    say('DISPATCH: SUSPECT LOST. ALL UNITS, RESUME PATROL.', 'ok');
+    hudMsg('HEAT LOST', 9000);
+    world.target = 90;
+    await wait(4000);
+    say('PRIVATE MSG // DISPATCH: NICE DRIVING, CONTRACTOR. THIS NEVER HAPPENED.', 'ok');
+    await wait(5000);
+    // white out, and the HUD flies back into the frame
+    const flash = document.createElement('div');
+    flash.className = 'gflash';
+    box.append(flash);
+    flash.style.transition = 'none'; flash.style.opacity = .9;
+    await wait(60);
+    applyChase(false);
+    const SH = stage.offsetHeight, pieces = hudPieces();
+    for (const p of pieces) { p.style.transition = 'none'; p.style.transform = `translate(${rnd(-120, 120).toFixed(0)}px, ${SH + 200}px) rotate(${rnd(-30, 30).toFixed(0)}deg)`; }
+    void stage.offsetHeight;
+    pieces.forEach((p, i) => { p.style.transition = `transform ${rnd(.8, 1.1).toFixed(2)}s cubic-bezier(.15,.8,.3,1) ${(i * .06).toFixed(2)}s`; p.style.transform = ''; });
+    flash.style.transition = ''; flash.style.opacity = 0;
+    await wait(1900);
+    settlePieces();
+    const t = toast('NCPD // PURSUIT CLOSED', COLORS.cyan, wait);
+    await t.line('> heat lost. welcome back, choom.', 'ok');
+    await wait(5000);
   },
 };
 
@@ -1925,7 +3684,7 @@ let gCpu, gMem, gIo, gNet;
 async function boot() {
   loadColors();
   fitStage();
-  addEventListener('resize', () => { fitStage(); if (CONFIG.rain) rain.init(); });
+  addEventListener('resize', () => { fitStage(); if (CONFIG.rain) rain.init(); if (chase.on) { world.resize(); paintCockpit(); } });
   await document.fonts.ready;
   gCpu = new Graph('g-cpu', [{ color: 'yellow', fill: true }], { max: 100 });
   gMem = new Graph('g-mem', [{ color: 'magenta', fill: true }], { max: 100 });
@@ -1934,7 +3693,7 @@ async function boot() {
   graphs = [gCpu, gMem, gIo, gNet];
   if (CONFIG.rain) rain.init(); else rain.cv.style.display = 'none';
   if (!CONFIG.crt) $('crt').style.display = 'none';
-  if (CONFIG.mock) { scheduleEvent('major'); scheduleEvent('minor'); scheduleEvent('corp'); }   // otherwise from the backend, below
+  if (CONFIG.mock) { scheduleEvent('major'); scheduleEvent('minor'); scheduleEvent('corp'); scheduleEvent('getaway'); }   // otherwise from the backend, below
   const preview = CONFIG.events.preview;
   if (MINOR[preview] || EVENTS[preview]) {
     ev.hold = MINOR[preview] ? 'minor' : 'major';
@@ -1947,6 +3706,14 @@ async function boot() {
     const name = CORPS[CONFIG.corp.pick] ? CONFIG.corp.pick : pick(Object.keys(CORPS));
     if (preview === 'takeover') { ev.hold = 'corp'; setDue('corp', Date.now() + 2000, false); }
     else setTakeover({ corp: name, until: Date.now() + (preview === 'reclaim' ? 2000 : CONFIG.corp.minutes * 60000) });
+  }
+  // getaway previews: ?event=getaway plays the break-out, ?getaway=N jumps straight into an
+  // N-minute chase, ?event=escape plays the last seconds of one and its ending
+  if (preview === 'getaway') { chase.local = true; ev.hold = 'getaway'; setDue('getaway', Date.now() + 2000, false); }
+  else if (preview === 'escape' || params.has('getaway')) {
+    chase.local = true;
+    const total = CONFIG.getaway.minutes * 60000, left = preview === 'escape' ? 20000 : total;
+    setChase({ start: Date.now() - (total - left), until: Date.now() + left });
   }
   buildClock();
   tick();
