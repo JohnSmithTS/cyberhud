@@ -2,7 +2,9 @@
 """Tests that never touch the real KDE session: KDE is faked, and uninstall.sh runs with every
 outside command stubbed and a temporary home. Run with: python3 -m unittest discover tests"""
 
+import contextlib
 import http.client
+import io
 import json
 import os
 import re
@@ -15,7 +17,6 @@ import threading
 import time
 import types
 import unittest
-from http.server import ThreadingHTTPServer
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="cyberhud-test-")
@@ -226,8 +227,7 @@ class HttpTest(unittest.TestCase):
             reports=[])
         cls.collector.watchdog_report = lambda: cls.collector.reports.append(1)
         hud.Handler.collector = cls.collector
-        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), hud.Handler)
-        cls.server.daemon_threads = True
+        cls.server = hud.Server(("127.0.0.1", 0), hud.Handler)
         cls.port = cls.server.server_address[1]
         hud.PORT = cls.port     # the Origin the backend accepts
         threading.Thread(target=cls.server.serve_forever, daemon=True).start()
@@ -278,7 +278,9 @@ class HttpTest(unittest.TestCase):
         self.collector.last_poll = None
         self.assertEqual(self.ask("GET", "/api/lock"), (200, b'{"locked":true}'))
         self.assertIsNone(self.collector.last_poll)
-        self.ask("GET", "/api/stats")
+        self.ask("GET", "/api/stats")      # a browser tab
+        self.assertIsNone(self.collector.last_poll)
+        self.ask("GET", "/api/stats?from=wallpaper")
         self.assertIsNotNone(self.collector.last_poll)
 
     def test_a_watchdog_event_logs_a_report(self):
@@ -287,6 +289,31 @@ class HttpTest(unittest.TestCase):
         self.assertEqual(self.collector.reports, [])
         self.ask("POST", "/api/event?kind=watchdog&name=reload&why=hung")
         self.assertEqual(self.collector.reports, [1])
+
+
+    def test_only_dropped_connections_are_quiet(self):
+        for error, quiet in ((BrokenPipeError(), True), (ConnectionResetError(), True), (ValueError("x"), False)):
+            out = io.StringIO()
+            with contextlib.redirect_stderr(out):
+                try:
+                    raise error
+                except Exception:
+                    self.server.handle_error(None, ("127.0.0.1", 1))
+            self.assertEqual(out.getvalue() == "", quiet, error)
+
+
+class MountsTest(unittest.TestCase):
+    def test_reads_names_with_spaces(self):
+        path = os.path.join(TMP, "mounts")
+        with open(path, "w") as f:
+            f.write("/dev/sda2 / ext4 rw 0 0\n/dev/sdc1 /media/u/Small\\040Games ntfs3 rw 0 0\n//nas/a\\040b /mnt/nas cifs rw 0 0\n\n")
+        self.assertEqual(hud.mounted(path), [("/dev/sda2", "/", "ext4"), ("/dev/sdc1", "/media/u/Small Games", "ntfs3"),
+                                             ("//nas/a b", "/mnt/nas", "cifs")])
+
+    def test_matches_psutil(self):
+        theirs = {(p.device, p.mountpoint, p.fstype) for p in hud.psutil.disk_partitions(all=True)}
+        ours = {("" if dev == "none" else dev, mount, fs) for dev, mount, fs in hud.mounted()}   # psutil blanks "none"
+        self.assertEqual(ours, theirs)
 
 
 class DiagnosticsTest(unittest.TestCase):

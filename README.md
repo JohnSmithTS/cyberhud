@@ -260,7 +260,7 @@ per 30 minutes. That step waits while the screen is locked, as nobody can see th
 and while the backend doesn't answer, as a restart can't fix that.
 
 Each step logs an `event: watchdog reload|deferred|restart hung|stale` line, followed by a
-`watchdog diag` line: when the page last polled, the lock and monitor state, and how plasmashell's
+`watchdog diag` line: when the wallpaper (not a browser tab) last polled, the lock and monitor state, and how plasmashell's
 and the renderer's threads stand. To see them:
 
 ```sh

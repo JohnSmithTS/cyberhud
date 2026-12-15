@@ -761,6 +761,16 @@ def cifs_bytes():
     return rd, wr
 
 
+def mounted(path="/proc/self/mounts"):
+    """(device, mount point, filesystem) of everything mounted. Not psutil.disk_partitions(): it
+    reads this file without letting go of Python's lock, so whenever the kernel is slow to answer
+    (a busy or hung NAS) every thread of the backend stood still with it."""
+    unescape = lambda f: os.fsdecode(re.sub(rb"\\([0-7]{3})", lambda m: bytes([int(m.group(1), 8) & 255]), f))
+    with open(path, "rb") as f:
+        rows = [line.split() for line in f.read().splitlines()]
+    return [tuple(map(unescape, r[:3])) for r in rows if len(r) >= 3]
+
+
 def find_temp_inputs():
     """Locate the CPU package and NVMe temperature files under /sys/class/hwmon once."""
     found = {}
@@ -859,7 +869,7 @@ class Collector:
     def __init__(self):
         self.lock = threading.Lock()
         self.snapshot = b"{}"
-        self.last_poll = None   # monotonic time a page last fetched the stats
+        self.last_poll = None   # monotonic time the wallpaper (not a browser tab) last fetched the stats
         self.history = deque(maxlen=HISTORY_LEN)
         self.locker = LockWatcher()
         self.media = MediaWatcher(self.locker)
@@ -933,16 +943,12 @@ class Collector:
     # -- filesystem usage (runs off the main loop: a hung NAS must not stall stats)
 
     def _refresh_usage(self):
-        parts = psutil.disk_partitions(all=True)
         wanted = []
-        for p in parts:
-            fs = p.fstype
-            if p.mountpoint.startswith(("/snap", "/boot", "/var/lib/docker")):
+        for dev, mount, fs in mounted():
+            if mount.startswith(("/snap", "/boot", "/var/lib/docker")):
                 continue
-            if fs in NET_FS:
-                wanted.append((p.mountpoint, p.device, fs, True))
-            elif fs in LOCAL_FS:
-                wanted.append((p.mountpoint, p.device, fs, False))
+            if fs in NET_FS or fs in LOCAL_FS:
+                wanted.append((mount, dev, fs, fs in NET_FS))
         wanted.sort(key=lambda m: (m[0] != "/", m[3], m[0]))
         known = {m["mount"]: m for m in self.mounts}
         result = []
@@ -1129,7 +1135,7 @@ class Collector:
                 parts.append(f"{label} {pid} {threads_summary(pid)}")
             except OSError:
                 parts.append(f"{label} {pid} gone")
-        print(f"watchdog diag: last poll {poll}, locked={self.locker.locked}, monitor={monitor}, "
+        print(f"watchdog diag: last wallpaper poll {poll}, locked={self.locker.locked}, monitor={monitor}, "
               + ("; ".join(parts) or "no processes found"), flush=True)
 
     def run(self):
@@ -1179,7 +1185,8 @@ class Handler(SimpleHTTPRequestHandler):
             return
         path = self.path.split("?", 1)[0]
         if path == "/api/stats":
-            self.collector.last_poll = time.monotonic()
+            if "from=wallpaper" in self.path.partition("?")[2].split("&"):
+                self.collector.last_poll = time.monotonic()
             with self.collector.lock:
                 body = self.collector.snapshot
             self._json(body)
@@ -1247,14 +1254,22 @@ class Handler(SimpleHTTPRequestHandler):
         pass
 
 
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def handle_error(self, request, client_address):
+        """A page that gave up waiting (it does after 8 s) or was closed isn't worth a traceback."""
+        if not isinstance(sys.exc_info()[1], (BrokenPipeError, ConnectionResetError)):
+            super().handle_error(request, client_address)
+
+
 def main():
     # take the port first: if it's busy, fail fast instead of starting the collector's threads
     try:
-        server = ThreadingHTTPServer((HOST, PORT), Handler)
+        server = Server((HOST, PORT), Handler)
     except OSError as e:
         print(f"cannot listen on {HOST}:{PORT}: {e}", flush=True)
         sys.exit(1)
-    server.daemon_threads = True
     collector = Collector()
     Handler.collector = collector
     threading.Thread(target=collector.run, daemon=True).start()

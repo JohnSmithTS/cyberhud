@@ -586,6 +586,7 @@ const CONFIG = {
   smooth: params.get('smooth') === '1',          // smooth-scrolling graphs at `fps` (costly); default steps once per second
   pollMs: 1000,                     // stats refresh
   lockedPollMs: 2000,               // while the screen is locked
+  staleSec: 5,                      // the same sample for this long isn't shown as live: the backend answers, but stopped sampling
   graphPoints: 90,                  // seconds of history per graph
   rainScale: 0.5,                   // rain is drawn at half resolution and upscaled (cheaper, softer)
   rainFontPx: 15,                   // in rain-canvas pixels
@@ -1676,7 +1677,7 @@ const world = {
   reset() {
     Object.assign(this, {
       dist: 0, speed: 170, target: 205, camX: 1.8, laneX: 1.8, curve: 0, curveT: 0, nextCurve: 0, steer: 0,
-      cars: [], av: null, tunnel: null, shake: 0, emp: 0, last: 0, gear: 5,
+      cars: [], av: null, tunnel: null, shake: 0, emp: 0, last: 0, gear: 5, boxedIn: false,
       oncoming: [], beads: [], split: 0, wipeA: WIPER.rest, cityDraws: [],
     });
     this.city = makeCity(((chase.state && chase.state.start) || Date.now()) | 0);
@@ -1746,8 +1747,11 @@ const world = {
     updateCockpit(now, dt);
   },
 
+  /* boxed in by traffic, it eases off until a lane opens up, then goes back to its own pace */
+  wanted() { return this.boxedIn ? Math.min(this.target, 150) : this.target; },
+
   step(dt, now) {
-    this.speed += (this.target - this.speed) * Math.min(1, dt * .6);
+    this.speed += (this.wanted() - this.speed) * Math.min(1, dt * .6);
     const v = this.speed / 3.6;
     this.dist += v * dt;
     if (now > this.nextCurve) {
@@ -1769,9 +1773,10 @@ const world = {
     const late = this.cars.find(c => c.late);
     const inLane = c => Math.abs(c.x - this.laneX) < 1.6;
     const free = x => !this.cars.some(c => Math.abs(c.x - x) < 1.6 && c.z > 3 && c.z < 110);
+    this.boxedIn = false;
     const dodge = () => {
       const opts = LANES.filter(x => x !== this.laneX && free(x)).sort((a, b) => Math.abs(a - this.laneX) - Math.abs(b - this.laneX));
-      if (opts.length) this.laneX = opts[0]; else this.target = Math.min(this.target, 150);
+      if (opts.length) this.laneX = opts[0]; else this.boxedIn = true;
     };
     if (late) {
       if (!late.passed && late.z < 34 && inLane(late)) { late.passed = true; dodge(); this.shake = 1.3; }
@@ -2910,7 +2915,7 @@ function updateCockpit(now, dt) {
   // lamps and the windshield readout, a few times a second
   if (now < c.nextHud) return;
   c.nextHud = now + 250;
-  c.lampOn = { CHK: c.damage >= 3, OIL: c.damage >= 7 || (w.emp > 0 && w.emp < .5), BRK: w.target < w.speed - 12 };
+  c.lampOn = { CHK: c.damage >= 3, OIL: c.damage >= 7 || (w.emp > 0 && w.emp < .5), BRK: w.wanted() < w.speed - 12 };
   const h = chase.heat;
   setAttr(c.hud.speed, 'text', String(Math.round(w.speed)));
   setAttr(c.hud.heat, 'text', h ? 'HEAT ' + '▰'.repeat(h) + '▱'.repeat(5 - h) : '');
@@ -3409,9 +3414,9 @@ function render(d, staggered = false) {
   if (!CONFIG.smooth) graphs.forEach((g, i) => at('graph' + i, () => g.show(), { jitter: 0, panel: g.box.closest('.panel').id }));
 }
 
-function setLink(ok) {
+function setLink(ok, stale = false) {
   const l = $('link');
-  setText(l, ok ? 'ACTIVE' : 'LOST');
+  setText(l, ok ? 'ACTIVE' : stale ? 'STALLED' : 'LOST');
   l.classList.toggle('lost', !ok);
 }
 
@@ -3470,7 +3475,9 @@ async function fetchJson(url) {
   finally { clearTimeout(timer); }
 }
 
-let pollTimer = null, pageVersion = null;
+/* the wallpaper says so (main.qml gives it ?screen=), so the watchdog's log can tell it from a browser tab */
+const STATS_URL = '/api/stats' + (params.has('screen') ? '?from=wallpaper' : '');
+let pollTimer = null, pageVersion = null, lastTs = null, lastTsAt = 0;
 async function poll() {
   clearTimeout(pollTimer);
   window.hudBeat = Date.now();   // read by the wallpaper's watchdog (main.qml)
@@ -3478,18 +3485,21 @@ async function poll() {
   try {
     let d;
     if (CONFIG.mock) d = mock.next();
-    else d = await fetchJson('/api/stats');
+    else d = await fetchJson(STATS_URL);
     if (!d.cpu) throw new Error('no data yet');
     // a reinstall restarts the backend with a new page version: load the new page
     if (d.page != null) {
       pageVersion ??= d.page;
       if (d.page !== pageVersion) { location.reload(); return; }
     }
-    setLink(true);
+    if (d.ts !== lastTs) { lastTs = d.ts; lastTsAt = performance.now(); }
+    const stale = performance.now() - lastTsAt > CONFIG.staleSec * 1000;
+    setLink(!stale, stale);
     adoptSchedule(d.schedule);
     const wasLocked = locked;
     locked = !!d.locked || covers(d.fullscreen);   // the wallpaper can't be seen either way: stop drawing
     if (locked) next = CONFIG.lockedPollMs;
+    else if (stale && built) { /* the same old sample again: leave the panels and graphs as they are */ }
     else if (wasLocked) { render(d); await prefill(); }   // graphs missed the pause: reload their history
     else render(d, true);   // panels apply it on their own schedules
   } catch (e) {
@@ -3724,7 +3734,7 @@ async function boot() {
   // first frame: build the layout, then pre-fill graph history
   if (CONFIG.mock) render(mock.next());
   else {
-    try { const d = await fetchJson('/api/stats'); if (d.cpu) render(d); adoptSchedule(d.schedule); } catch (e) {}
+    try { const d = await fetchJson(STATS_URL); if (d.cpu) render(d); adoptSchedule(d.schedule); } catch (e) {}
   }
   if (built) await prefill();
   document.addEventListener('visibilitychange', () => { setAnimating(shouldAnimate()); if (!document.hidden) poll(); });
