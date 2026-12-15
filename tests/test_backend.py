@@ -21,6 +21,7 @@ import unittest
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="cyberhud-test-")
 os.environ["XDG_STATE_HOME"] = TMP      # read when the backend is imported
+os.environ["XDG_CONFIG_HOME"] = TMP
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(REPO, "backend"))
 
@@ -222,7 +223,7 @@ class HttpTest(unittest.TestCase):
     def setUpClass(cls):
         cls.collector = types.SimpleNamespace(
             lock=threading.Lock(), snapshot=b'{"cpu":{}}', history=[], last_poll=None,
-            locker=types.SimpleNamespace(locked=True),
+            locker=types.SimpleNamespace(locked=True), feeds=types.SimpleNamespace(body=b'{"news":[]}'),
             schedule=hud.Schedule(os.path.join(TMP, "schedule-http.json")),
             reports=[])
         cls.collector.watchdog_report = lambda: cls.collector.reports.append(1)
@@ -274,6 +275,9 @@ class HttpTest(unittest.TestCase):
         self.assertEqual(self.ask("GET", "/fonts/")[0], 404)
         self.assertEqual(self.ask("GET", "/../backend/cyberhud_server.py")[0], 404)
 
+    def test_feeds_are_served(self):
+        self.assertEqual(self.ask("GET", "/api/feeds"), (200, b'{"news":[]}'))
+
     def test_lock_state_does_not_count_as_a_poll(self):
         self.collector.last_poll = None
         self.assertEqual(self.ask("GET", "/api/lock"), (200, b'{"locked":true}'))
@@ -300,6 +304,131 @@ class HttpTest(unittest.TestCase):
                 except Exception:
                     self.server.handle_error(None, ("127.0.0.1", 1))
             self.assertEqual(out.getvalue() == "", quiet, error)
+
+
+def rss(*items):
+    return ("<rss><channel><title>Site</title>" + "".join(
+        f"<item><title>{t}</title><pubDate>{w}</pubDate></item>" for t, w in items) + "</channel></rss>").encode()
+
+
+class FeedsTest(unittest.TestCase):
+    NOW = 1765800000.0     # 2025-12-15 12:00 UTC
+    DATE = "Mon, 15 Dec 2025 11:00:00 +0000"
+    TOWNS = [{"name": "Springfield", "latitude": 39.80172, "longitude": -89.64371, "admin1": "Illinois",
+              "country": "United States", "country_code": "US"},
+             {"name": "Springfield", "latitude": 42.10148, "longitude": -72.58981, "admin1": "Massachusetts",
+              "country": "United States", "country_code": "US"}]
+
+    def setUp(self):
+        self.asked, self.online = [], True
+        self.locker = types.SimpleNamespace(locked=False)
+        for path in (hud.CONFIG_FILE, os.path.join(hud.STATE_DIR, "feeds.json")):
+            with contextlib.suppress(OSError):
+                os.remove(path)
+        self.feeds = self.make()
+
+    def make(self):
+        return hud.Feeds(self.locker, get=self.get, start=False)
+
+    def get(self, url):
+        self.asked.append(url)
+        if not self.online:
+            raise OSError("offline")
+        if "geocoding" in url:
+            return json.dumps({"results": self.TOWNS} if "springfield" in url else {}).encode()
+        if "api.open-meteo" in url:
+            return json.dumps({
+                "current": {"temperature_2m": 41.2, "apparent_temperature": 37, "relative_humidity_2m": 50,
+                            "wind_speed_10m": 6, "weather_code": 71},
+                "hourly": {"time": [1, 2], "temperature_2m": [40, 41], "precipitation_probability": [10, None]},
+                "daily": {"temperature_2m_max": [47, 48], "temperature_2m_min": [33, 30], "sunrise": [1, 3], "sunset": [2, 4]},
+            }).encode()
+        return rss(("News from " + url.split("/")[2], self.DATE))
+
+    def configure(self, text):
+        os.makedirs(os.path.dirname(hud.CONFIG_FILE), exist_ok=True)
+        with open(hud.CONFIG_FILE, "w") as f:
+            f.write(text)
+
+    def answer(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.feeds.step(self.NOW)
+        return json.loads(self.feeds.body)
+
+    def test_titles_are_cleaned_and_shopping_is_dropped(self):
+        raw = rss(("A &amp;amp; B &lt;i&gt;now&lt;/i&gt;\n 2 &lt; 3", self.DATE), ("Best Deals on TVs", self.DATE),
+                  ("No date", "soon"))
+        self.assertEqual(hud.parse_feed(raw), [("A & B now 2 < 3", int(self.NOW) - 3600)])
+
+    def test_atom_is_read_and_entities_are_refused(self):
+        atom = (b'<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>T</title>'
+                b'<updated>2025-12-15T11:00:00Z</updated></entry></feed>')
+        self.assertEqual(hud.parse_feed(atom), [("T", int(self.NOW) - 3600)])
+        with self.assertRaises(ValueError):
+            hud.parse_feed(b'<!DOCTYPE x [<!ENTITY a "aa">]>' + atom)
+
+    def test_news_is_mixed(self):
+        now = int(self.NOW)
+        news = hud.mix_news({"A": [(f"a{i}", now - i) for i in range(6)], "B": [("b", now - 90), ("old", now - 9 * 86400)],
+                             "C": [("A1", now - 95), ("c", now + 500)]}, now)
+        self.assertEqual([r[1] for r in news], ["a0", "c", "a1", "b", "a2", "a3"])
+        self.assertEqual(news[1][2], now)      # never from the future
+
+    def test_no_town_means_no_weather_request(self):
+        a = self.answer()
+        self.assertEqual((a["weather"], a["note"]), (None, "NO TOWN SET"))
+        self.assertEqual(len(a["news"]), len(hud.NEWS_SOURCES))
+        self.assertFalse([u for u in self.asked if "open-meteo" in u])
+
+    def test_the_right_town_is_found_and_rounded(self):
+        for town, lat in (("Springfield, MA", "42.1"), ("springfield,illinois", "39.8"), ("Springfield", "39.8")):
+            self.asked.clear()
+            self.configure(json.dumps({"town": town}))
+            a = self.answer()
+            url = self.asked[-1]
+            self.assertIn(f"latitude={lat}&", url)
+            self.assertIn("temperature_unit=fahrenheit", url)
+            self.assertEqual((a["note"], a["weather"]["code"], a["weather"]["place"]), (None, 71, "Springfield"))
+        self.configure('{"town": "Springfield, Texas"}')
+        self.assertEqual(self.answer()["note"], "TOWN NOT FOUND")
+        self.configure('{"town": oops')
+        self.assertEqual(self.answer()["note"], "CONFIG UNREADABLE")
+
+    def test_the_last_answer_survives_being_offline_and_a_restart(self):
+        self.configure('{"town": "Springfield, IL", "units": "metric"}')
+        before = self.answer()
+        self.assertNotIn("fahrenheit", self.asked[-1])
+        self.asked.clear()
+        self.feeds = self.make()
+        self.assertEqual(self.answer(), before)
+        self.assertEqual(self.asked, [])        # still fresh: a restart asks for nothing
+        self.online, self.NOW = False, self.NOW + 3600
+        self.assertEqual(self.answer(), before)
+        tried = len(self.asked)
+        self.assertEqual(self.answer(), before)
+        self.assertEqual(len(self.asked), tried)    # and waits before it tries again
+
+    def test_one_dead_source_keeps_its_last_headlines(self):
+        self.answer()
+        get, self.NOW = self.get, self.NOW + hud.NEWS_EVERY
+        self.feeds.get = lambda u: get(u) if "verge" not in u else (_ for _ in ()).throw(OSError())
+        self.assertIn("THE VERGE", [n[0] for n in self.answer()["news"]])
+        # it alone is asked again soon, and only once
+        for wait, expected in ((hud.NEWS_RETRY, ["www.theverge.com"]), (hud.NEWS_RETRY, [])):
+            asked, self.NOW = [], self.NOW + wait
+            self.feeds.get = lambda u: asked.append(u.split("/")[2]) or (_ for _ in ()).throw(OSError())
+            self.assertEqual(len(self.answer()["news"]), len(hud.NEWS_SOURCES))
+            self.assertEqual(asked, expected)
+
+    def test_nothing_is_fetched_while_locked(self):
+        self.locker.locked = True
+        self.answer()
+        self.assertEqual(self.asked, [])
+
+    def test_only_https_is_fetched(self):
+        for url in ("file:///etc/passwd", "http://example.com/"):
+            with self.assertRaises(ValueError):
+                hud.http_get(url)
 
 
 class MountsTest(unittest.TestCase):

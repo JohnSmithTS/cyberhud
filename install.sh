@@ -87,6 +87,15 @@ rm -rf "$DEST/backend" "$DEST/web"
 cp -r "$HERE/backend" "$HERE/web" "$DEST/"
 rm -rf "$DEST/backend/__pycache__"
 
+# ---------------------------------------------------------------- settings
+# yours to edit (see README, "Weather and tech news"), so never overwritten
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}/cyberhud/config.json"
+if [ ! -e "$CONF" ]; then
+    mkdir -p "$(dirname "$CONF")"
+    printf '{\n  "town": "",\n  "units": "us"\n}\n' > "$CONF"
+    say "Set your town for the weather in $CONF"
+fi
+
 # ---------------------------------------------------------------- service
 say "Installing systemd user service"
 mkdir -p "$UNIT_DIR"

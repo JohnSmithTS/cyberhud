@@ -18,6 +18,7 @@ second and serves the page and its API:
 |---|---|
 | `GET /api/stats` | the latest snapshot (JSON) |
 | `GET /api/history` | recent samples, to pre-fill the graphs |
+| `GET /api/feeds` | the weather and the tech headlines |
 | `GET /api/lock` | whether the screen is locked, for the watchdog |
 | `POST /api/event` | the page reports an event (logged) |
 | `POST /api/schedule` | the page sets when an event is next due (kept on disk) |
@@ -76,10 +77,10 @@ All colors are CSS variables at the top of `web/index.html`, in the `:root` bloc
 | `--yellow` | `#FCEE0A` | hostname, CPU/DATA panels, hazard stripe |
 | `--cyan` | `#00F0FF` | clock, NET panel, low-load bars |
 | `--magenta` | `#FF2A6D` | temperatures, MEM/GPU panels, high-load bars |
-| `--dim` | `#3a6f80` | labels, grid lines |
+| `--dim` | `#5f93a8` | labels, grid lines |
 | `--bright` | `#E8F9FF` | values |
-| `--panel` | `rgba(10,4,24,.78)` | panel fill |
-| `--rain-opacity`, `--scanlines` | `.25`, `.22` | background effects |
+| `--panel` | `rgba(10,4,24,.6)` | panel fill |
+| `--scanlines` | `.22` | CRT lines (the rain's brightness follows the load: `CONFIG.rainOpacity`) |
 
 The canvas graphs and rain read these variables too, so one edit recolors everything.
 A panel's accent comes from its class: `class="panel yellow|cyan|magenta"`.
@@ -89,16 +90,46 @@ A panel's accent comes from its class: `class="panel yellow|cyan|magenta"`.
 The page is authored at 1080 px tall and scaled to the screen, so sizes in the CSS are
 in "1080p pixels".
 
-- **Rows**: `#stage { grid-template-rows: ... }`. The two `fr` values split the spare
-  height between the CPU panel and the MEM/DATA/NET/GPU row.
-- **Middle row**: `#mid` uses 3 columns, or 4 with a GPU (`#mid.with-gpu`). Reorder the
-  `<section>`s inside `<div id="mid">` to move panels.
-- **Per-core grid**: `#cores { grid-template-columns: repeat(4, 1fr) }`.
+- **Rows**: `#stage { grid-template-rows: ... }`. The CPU/GPU row is 350 px, the bottom row
+  206 px, and MEM/DATA/NET take what is left.
+- **Top row**: `#hero` holds CPU and GPU side by side, or only CPU without an NVIDIA GPU.
+- **Middle row**: `#mid`. Reorder the `<section>`s inside it to move panels.
+- **Bottom row**: `#procs` holds the weather and the news.
 - **Panel corner cut**: `--cut`.
 - **Bottom gap for the Plasma panel**: `CONFIG.reserveBottom` (58 px by default).
 
 Behaviour knobs (fps, rain density, graph length, glitch timing) are in the `CONFIG`
 object at the top of the `<script>`.
+
+## What the colors and the rain say
+
+- **Readings** are white, then yellow, then magenta as they near their limits (`CONFIG.warn`).
+- **Panels** dim while they have little to do and light up when busy (`CONFIG.wake`).
+- **The rain** falls faster, denser and brighter with the load, and turns from cyan to yellow and
+  magenta as the hotter of CPU and GPU warms up (`CONFIG.rainSpeed`, `rainDensity`, `rainHeat`).
+
+## Weather and tech news
+
+Set your town in `~/.config/cyberhud/config.json`; it is picked up within seconds, no restart needed:
+
+```json
+{
+  "town": "Springfield, Illinois",
+  "units": "us"
+}
+```
+
+Use `"Town"`, `"Town, State"` or `"Town, Country"`, and `"units": "metric"` for °C and km/h. The news
+sources can be replaced with any RSS or Atom feeds (`https://` only), by adding for example
+`"news": {"MY SITE": "https://example.com/feed"}`.
+
+These two panels are the only part of CyberHUD that uses the internet. The forecast comes from
+Open-Meteo every 15 minutes: it gets the town's name once, to find it, then its position rounded to
+about 10 km. With no town set, nothing is asked. The headlines come from the sites' public feeds every
+20 minutes, minus shopping posts and reviews. Nothing is fetched while the screen is locked, and with no
+internet the panels keep the last data and show how old it is.
+
+Previews: `?mock=1&sky=73` (any WMO weather code, or `none`), and `?mock=busy` for a PC under load.
 
 ## Red alert
 

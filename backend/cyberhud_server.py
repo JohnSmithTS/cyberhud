@@ -7,6 +7,7 @@ dashboard page, on 127.0.0.1 only:
     GET /              -> web/index.html (the dashboard)
     GET /api/stats     -> latest snapshot as JSON
     GET /api/history   -> recent history for pre-filling the graphs
+    GET /api/feeds     -> the weather and the tech headlines (see Feeds)
     GET /api/lock      -> whether the screen is locked (asked by the wallpaper's watchdog)
     POST /api/event    -> the page reports an event starting or being postponed (logged)
     POST /api/schedule -> the page sets when the next event of a kind is due (kept on disk)
@@ -15,11 +16,15 @@ dashboard page, on 127.0.0.1 only:
 
 The snapshot is serialised once per tick, so any number of viewers (one per
 monitor) costs nothing extra.
+
+Everything stays on this machine except the two feeds, which fetch public pages: news sites'
+RSS, and Open-Meteo's forecast for the town in ~/.config/cyberhud/config.json (none set: no request).
 """
 
 import configparser
 import ctypes
 import getpass
+import html
 import json
 import os
 import random
@@ -31,9 +36,14 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.request
+import xml.etree.ElementTree as ElementTree
+import zlib
 from collections import deque
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlencode
 
 import psutil
 
@@ -51,6 +61,12 @@ HISTORY_LEN = 180       # samples kept for /api/history
 GPU_STALE = 5.0         # seconds without a GPU sample before its values show as unknown
 DESKTOP_GLITCH_GAP = 300  # Show Desktop plays a minor glitch only if no event started this long ago (s)
 STATE_DIR = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "cyberhud")
+CONFIG_FILE = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "cyberhud", "config.json")
+NEWS_EVERY = 20 * 60    # seconds between news fetches
+WEATHER_EVERY = 15 * 60  # and between forecasts
+FEED_RETRY = 60         # first wait after a failed fetch (s); doubles up to the normal gap
+NEWS_RETRY = 120        # when only some of the news sites answered, ask the others again after this (s)
+FEED_MAX = 4_000_000    # largest answer accepted, in bytes
 RESKIN = os.environ.get("CYBERHUD_RESKIN", "1") != "0"   # corporate takeovers recolor KDE too (0 = wallpaper only)
 RESKIN_EVERY = 5.0      # seconds between checks whether a takeover started or ended
 RESTORE_TRIES = 12      # failed restores before giving up until the next start (about an hour, backing off)
@@ -628,6 +644,253 @@ class Reskin:
             json.dump(meta, f, indent=4)
 
 
+# ---------------------------------------------------------------- feeds (weather, tech news)
+
+US_STATES = dict(x.split(":") for x in (
+    "al:alabama|ak:alaska|az:arizona|ar:arkansas|ca:california|co:colorado|ct:connecticut|de:delaware|"
+    "dc:district of columbia|fl:florida|ga:georgia|hi:hawaii|id:idaho|il:illinois|in:indiana|ia:iowa|ks:kansas|"
+    "ky:kentucky|la:louisiana|me:maine|md:maryland|ma:massachusetts|mi:michigan|mn:minnesota|ms:mississippi|"
+    "mo:missouri|mt:montana|ne:nebraska|nv:nevada|nh:new hampshire|nj:new jersey|nm:new mexico|ny:new york|"
+    "nc:north carolina|nd:north dakota|oh:ohio|ok:oklahoma|or:oregon|pa:pennsylvania|ri:rhode island|"
+    "sc:south carolina|sd:south dakota|tn:tennessee|tx:texas|ut:utah|vt:vermont|va:virginia|wa:washington|"
+    "wv:west virginia|wi:wisconsin|wy:wyoming").split("|"))
+
+NEWS_SOURCES = {
+    "THE VERGE": "https://www.theverge.com/rss/index.xml",
+    "ARS TECHNICA": "https://feeds.arstechnica.com/arstechnica/technology-lab",
+    "TOM'S HARDWARE": "https://www.tomshardware.com/feeds/all",
+    "THE REGISTER": "https://www.theregister.com/headlines.atom",
+    "PHORONIX": "https://www.phoronix.com/rss.php",
+    "HACKER NEWS": "https://hnrss.org/frontpage?points=150",
+}
+# shopping posts and product reviews, which aren't news
+NOT_NEWS = re.compile(r"best price|\bdiscount|black friday|cyber monday|prime day|\bdeals?\b|\blowest\b|% off|\bon sale\b|\breview\b", re.I)
+
+
+def http_get(url):
+    """The body of a public page, and nothing about this machine in the request but a generic agent."""
+    if not url.startswith("https://"):
+        raise ValueError("only https:// addresses are fetched")
+    req = urllib.request.Request(url, headers={"User-Agent": "feed-reader/1.0", "Accept-Encoding": "gzip"})
+    with urllib.request.urlopen(req, timeout=10) as r:
+        body = r.read(FEED_MAX + 1)
+        if r.headers.get("Content-Encoding") == "gzip":
+            body = zlib.decompressobj(31).decompress(body, FEED_MAX + 1)
+    if len(body) > FEED_MAX:
+        raise ValueError("answer too large")
+    return body
+
+
+def parse_feed(raw, limit=12):
+    """(title, time) of the first entries of an RSS or Atom feed."""
+    if b"<!ENTITY" in raw:      # no real feed has these; they can be made to expand without end
+        raise ValueError("feed defines entities")
+    out = []
+    for item in ElementTree.fromstring(raw).iter():
+        if item.tag.rpartition("}")[2] not in ("item", "entry"):
+            continue
+        d = {c.tag.rpartition("}")[2]: c.text or "" for c in item}
+        title = html.unescape(re.sub(r"</?\w[^>]*>", "", html.unescape(d.get("title", ""))))
+        title = " ".join("".join(c if c.isprintable() else " " for c in title).split())[:200]
+        when = (d.get("pubDate") or d.get("published") or d.get("updated") or "").strip()
+        try:
+            try:
+                at = parsedate_to_datetime(when)
+            except (TypeError, ValueError):
+                at = datetime.fromisoformat(when.replace("Z", "+00:00"))
+            at = (at if at.tzinfo else at.replace(tzinfo=timezone.utc)).timestamp()
+        except ValueError:
+            continue
+        if title and not NOT_NEWS.search(title):
+            out.append((title, int(at)))
+        if len(out) >= limit:
+            break
+    return out
+
+
+def mix_news(by_source, now, per_source=4, limit=24):
+    """Newest first, without the same source twice running while there is another one."""
+    rows = [(src, t, min(at, int(now))) for src, items in by_source.items() for t, at in items]
+    fresh = [r for r in rows if now - r[2] < 3 * 86400]
+    rows = sorted(fresh if len(fresh) >= 5 else rows, key=lambda r: -r[2])
+    count, left, seen = {}, [], set()
+    for r in rows:
+        if count.get(r[0], 0) < per_source and r[1].casefold() not in seen:
+            count[r[0]] = count.get(r[0], 0) + 1
+            seen.add(r[1].casefold())
+            left.append(r)
+    out = []
+    while left and len(out) < limit:
+        out.append(left.pop(next((i for i, r in enumerate(left) if not out or r[0] != out[-1][0]), 0)))
+    return [list(r) for r in out]
+
+
+class Feeds:
+    """The weather and the news, fetched on their own thread now and then. The last good answer is
+    kept (on disk too) with the time it is from, so the page can go on showing it with no internet."""
+
+    def __init__(self, locker, get=http_get, start=True):
+        self.locker, self.get = locker, get
+        self.path = os.path.join(STATE_DIR, "feeds.json")
+        self.config, self.config_sig = {}, None
+        self.by_source = {}
+        self.due = {"news": 0, "weather": 0}
+        self.wait = {}
+        self.missing = []       # news sources that didn't answer last time, to ask once more
+        self.state = {"news": [], "news_at": None, "weather": None, "note": None, "key": None, "place": None}
+        try:
+            with open(self.path) as f:
+                saved = json.load(f)
+            if isinstance(saved, dict):
+                self.state.update({k: saved[k] for k in self.state if k in saved})
+                by = saved.get("by_source")
+                self.by_source = by if isinstance(by, dict) else {}
+                self.due["news"] = (self.state["news_at"] or 0) + NEWS_EVERY
+                self.due["weather"] = ((self.state["weather"] or {}).get("at") or 0) + WEATHER_EVERY
+        except (OSError, ValueError, TypeError, AttributeError):
+            pass
+        self._publish()
+        if start:
+            threading.Thread(target=self._run, daemon=True).start()
+
+    def _publish(self):
+        self.body = json.dumps({k: self.state[k] for k in ("news", "news_at", "weather", "note")},
+                               separators=(",", ":")).encode()
+
+    def _save(self):
+        self._publish()
+        try:
+            os.makedirs(os.path.dirname(self.path), exist_ok=True)
+            with open(self.path + ".tmp", "w") as f:
+                json.dump({**self.state, "by_source": self.by_source}, f)
+            os.replace(self.path + ".tmp", self.path)
+        except OSError as e:
+            print(f"feeds: not saved: {e}", flush=True)
+
+    def _read_config(self):
+        """Picks up an edited config file without a restart."""
+        try:
+            st = os.stat(CONFIG_FILE)
+            sig = (st.st_mtime_ns, st.st_size)
+        except OSError:
+            sig = ()
+        if sig == self.config_sig:
+            return
+        self.config_sig, bad = sig, False
+        cfg = {}
+        if sig:
+            try:
+                with open(CONFIG_FILE) as f:
+                    cfg = json.load(f)
+                if not isinstance(cfg, dict):
+                    raise ValueError("not a JSON object")
+            except (OSError, ValueError) as e:
+                print(f"feeds: {CONFIG_FILE}: {e}", flush=True)
+                cfg, bad = {}, True
+        self.config = cfg
+        town = cfg.get("town")
+        town = " ".join(town.split()) if isinstance(town, str) else ""
+        units = "metric" if cfg.get("units") == "metric" else "us"
+        key = f"{town}|{units}" if town else None
+        if key != self.state["key"]:
+            self.state.update(key=key, place=None, weather=None)
+            self.due["weather"] = 0
+            self.wait.pop("weather", None)
+        self.town, self.units = town, units
+        if not town:
+            self.state["note"] = "CONFIG UNREADABLE" if bad else "NO TOWN SET"
+        elif not self.state["weather"]:
+            self.state["note"] = "FETCHING"
+        self._save()
+
+    def step(self, now):
+        self._read_config()
+        if self.locker.locked:      # nobody is looking
+            return
+        for kind, every, fetch in (("news", NEWS_EVERY, self._news), ("weather", WEATHER_EVERY, self._weather)):
+            if kind == "weather" and not self.town:
+                continue
+            if now < self.due[kind] <= now + every:     # further off than that: the clock was set back
+                continue
+            try:
+                fetch(now)
+                self.due[kind] = now + (NEWS_RETRY if kind == "news" and self.missing else every)
+                self.wait.pop(kind, None)
+            except Exception as e:  # no network, a changed format ...: the last good answer stays
+                self.wait[kind] = wait = min(self.wait.get(kind, FEED_RETRY / 2) * 2, every)
+                self.due[kind] = now + wait
+                if kind == "weather" and not self.state["weather"]:
+                    self.state["note"] = "TOWN NOT FOUND" if isinstance(e, LookupError) else "NO CONNECTION"
+                print(f"feeds: {kind} failed, next try in {wait:.0f}s: {type(e).__name__}: {e}", flush=True)
+            self._save()
+
+    def _news(self, now):
+        sources = self.config.get("news")
+        if not isinstance(sources, dict) or not sources:
+            sources = NEWS_SOURCES
+        again = [n for n in self.missing if n in sources]
+        got, errors, failed = {}, [], []
+        for name, url in sources.items():
+            if again and name not in again:
+                got[name] = self.by_source.get(name, [])
+                continue
+            try:
+                got[name] = parse_feed(self.get(str(url)))
+            except Exception as e:
+                errors.append(f"{name}: {type(e).__name__}")
+                failed.append(name)
+                if name in self.by_source:
+                    got[name] = self.by_source[name]
+        if len(errors) == len(sources):
+            raise OSError("no source answered (" + ", ".join(errors) + ")")
+        if errors:
+            print("feeds: news without " + ", ".join(errors), flush=True)
+        self.missing = [] if again else failed      # only once, then they wait for the next round
+        self.by_source = got
+        self.state.update(news=mix_news(got, now), news_at=int(now))
+
+    def _find_town(self):
+        name, *rest = [p.strip().casefold() for p in self.town.split(",")]
+        found = json.loads(self.get("https://geocoding-api.open-meteo.com/v1/search?"
+                                    + urlencode({"name": name, "count": 20, "language": "en"}))).get("results") or []
+        for p in found:
+            known = {str(p.get(k) or "").casefold() for k in ("admin1", "admin2", "country", "country_code")}
+            if all(r in known or (US_STATES.get(r) in known and p.get("country_code") == "US") for r in rest if r):
+                # about 10 km: plenty for a forecast, and no more than that needs to leave the house
+                return {"name": p["name"], "lat": round(p["latitude"], 1), "lon": round(p["longitude"], 1)}
+        raise LookupError("no such town, try \"Town, State\" or \"Town, Country\"")
+
+    def _weather(self, now):
+        if not self.state["place"]:
+            self.state["place"] = self._find_town()
+        place = self.state["place"]
+        q = {"latitude": place["lat"], "longitude": place["lon"], "timezone": "auto", "timeformat": "unixtime",
+             "forecast_days": 2, "forecast_hours": 30,
+             "current": "temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code",
+             "hourly": "temperature_2m,precipitation_probability",
+             "daily": "temperature_2m_max,temperature_2m_min,sunrise,sunset"}
+        if self.units == "us":
+            q.update(temperature_unit="fahrenheit", wind_speed_unit="mph")
+        d = json.loads(self.get("https://api.open-meteo.com/v1/forecast?" + urlencode(q)))
+        c, h, day = d["current"], d["hourly"], d["daily"]
+        self.state["weather"] = {
+            "at": int(now), "place": place["name"], "units": self.units, "code": int(c["weather_code"]),
+            "temp": c["temperature_2m"], "feels": c["apparent_temperature"], "hum": c["relative_humidity_2m"],
+            "wind": c["wind_speed_10m"], "hi": day["temperature_2m_max"][0], "lo": day["temperature_2m_min"][0],
+            "sun": [list(x) for x in zip(day["sunrise"], day["sunset"])],
+            "hours": [list(x) for x in zip(h["time"], h["temperature_2m"], h["precipitation_probability"])],
+        }
+        self.state["note"] = None
+
+    def _run(self):
+        while True:
+            try:
+                self.step(time.time())
+            except Exception as e:
+                print(f"feeds: {e!r}", flush=True)
+            time.sleep(5)
+
+
 # ---------------------------------------------------------------- media (MPRIS)
 
 MPRIS_PREFIX = "org.mpris.MediaPlayer2."
@@ -873,6 +1136,7 @@ class Collector:
         self.history = deque(maxlen=HISTORY_LEN)
         self.locker = LockWatcher()
         self.media = MediaWatcher(self.locker)
+        self.feeds = Feeds(self.locker)
         self.schedule = Schedule(os.path.join(STATE_DIR, "schedule.json"))
         self.fullscreen = FullscreenWatcher(self.locker, on_desktop=self.schedule.desktop_shown)
         self.reskin = Reskin(self.schedule)
@@ -1192,6 +1456,8 @@ class Handler(SimpleHTTPRequestHandler):
             self._json(body)
         elif path == "/api/history":
             self._json(json.dumps(list(self.collector.history), separators=(",", ":")).encode())
+        elif path == "/api/feeds":
+            self._json(self.collector.feeds.body)
         elif path == "/api/lock":
             self._json(b'{"locked":true}' if self.collector.locker.locked else b'{"locked":false}')
         elif path in self.POST_ONLY:
