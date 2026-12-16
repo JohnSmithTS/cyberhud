@@ -59,7 +59,7 @@ MEDIA_EVERY = 1.0       # seconds between media player polls
 FULLSCREEN_EVERY = 2.0  # seconds between fullscreen-window checks
 HISTORY_LEN = 180       # samples kept for /api/history
 GPU_STALE = 5.0         # seconds without a GPU sample before its values show as unknown
-DESKTOP_GLITCH_GAP = 300  # Show Desktop plays a minor glitch only if no event started this long ago (s)
+DESKTOP_GLITCH_GAP = 90  # Show Desktop plays a minor glitch only if no event started this long ago (s)
 STATE_DIR = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "cyberhud")
 CONFIG_FILE = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "cyberhud", "config.json")
 NEWS_EVERY = 20 * 60    # seconds between news fetches
@@ -1128,6 +1128,22 @@ def apparmor_enabled():
         return False
 
 
+
+def trace_sample(d):
+    """The part of a stats sample that the page's traces show, in the same shape, for /api/history."""
+    cpu, mem, gpu = d["cpu"], d["mem"], d["gpu"]
+    return {
+        "ts": d["ts"],
+        "cpu": {"total": cpu["total"], "per": cpu["per"], "freq": cpu["freq"], "temp": cpu["temp"],
+                "load": cpu["load"][:1], "threads": cpu["threads"]},
+        "mem": {"used": mem["used"], "total": mem["total"]},
+        "io": {"read": int(d["io"]["read"]), "write": int(d["io"]["write"])},
+        "net": {"down": int(d["net"]["down"]), "up": int(d["net"]["up"])},
+        "gpu": gpu and {k: gpu.get(k) for k in ("util", "temp", "fan", "power", "power_limit",
+                                                "mem_used", "mem_total")},
+    }
+
+
 class Collector:
     def __init__(self):
         self.lock = threading.Lock()
@@ -1377,8 +1393,7 @@ class Collector:
             "media": self.media.info,
             "schedule": self.schedule.get(),
         }
-        self.history.append([round(total, 1), round(vm.percent, 1), int(rd), int(wr), int(down), int(up),
-                             gpu.get("util") if gpu else None])
+        self.history.append(trace_sample(data))
         body = json.dumps(data, separators=(",", ":")).encode()
         with self.lock:
             self.snapshot = body

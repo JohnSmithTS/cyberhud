@@ -17,7 +17,7 @@ second and serves the page and its API:
 | Endpoint | Purpose |
 |---|---|
 | `GET /api/stats` | the latest snapshot (JSON) |
-| `GET /api/history` | recent samples, to pre-fill the graphs |
+| `GET /api/history` | recent samples, to pre-fill the traces |
 | `GET /api/feeds` | the weather and the tech headlines |
 | `GET /api/lock` | whether the screen is locked, for the watchdog |
 | `POST /api/event` | the page reports an event (logged) |
@@ -74,16 +74,17 @@ All colors are CSS variables at the top of `web/index.html`, in the `:root` bloc
 | Variable | Default | Used for |
 |---|---|---|
 | `--bg` | `#05010a` | background, rain fade |
-| `--yellow` | `#FCEE0A` | hostname, CPU/DATA panels, hazard stripe |
-| `--cyan` | `#00F0FF` | clock, NET panel, low-load bars |
-| `--magenta` | `#FF2A6D` | temperatures, MEM/GPU panels, high-load bars |
-| `--dim` | `#5f93a8` | labels, grid lines |
+| `--yellow` | `#FCEE0A` | hostname, CPU/DATA panels, hazard stripe, readings past their first limit |
+| `--cyan` | `#00F0FF` | clock, NET panel, traces |
+| `--magenta` | `#FF2A6D` | MEM/GPU panels, readings past their second limit |
+| `--dim` | `#5f93a8` | labels in the header and footer |
+| `--label`, `--note`, `--line` | `#8fb4c4`, `#6f93a5`, `#5d8092` | on the panels: names, statistics and scales, grids and units |
 | `--bright` | `#E8F9FF` | values |
-| `--panel` | `rgba(10,4,24,.6)` | panel fill |
+| `--panel` | `rgba(5,3,14,.9)` | panel fill |
 | `--scanlines` | `.22` | CRT lines (the rain's brightness follows the load: `CONFIG.rainOpacity`) |
 
-The canvas graphs and rain read these variables too, so one edit recolors everything.
-A panel's accent comes from its class: `class="panel yellow|cyan|magenta"`.
+The canvas traces and rain read these variables too, so one edit recolors everything.
+A panel's accent comes from its class: `class="panel inst yellow|cyan|magenta"`.
 
 ## Layout
 
@@ -95,16 +96,22 @@ in "1080p pixels".
 - **Top row**: `#hero` holds CPU and GPU side by side, or only CPU without an NVIDIA GPU.
 - **Middle row**: `#mid`. Reorder the `<section>`s inside it to move panels.
 - **Bottom row**: `#procs` holds the weather and the news.
+- **Inside CPU, GPU, MEM, DATA and NET**: the `INST` table in the script. It lists each panel's
+  traces (name, unit, range, limits) and where things go in it.
 - **Panel corner cut**: `--cut`.
 - **Bottom gap for the Plasma panel**: `CONFIG.reserveBottom` (58 px by default).
 
-Behaviour knobs (fps, rain density, graph length, glitch timing) are in the `CONFIG`
+Behaviour knobs (fps, rain density, trace length, glitch timing) are in the `CONFIG`
 object at the top of the `<script>`.
 
 ## What the colors and the rain say
 
-- **Readings** are white, then yellow, then magenta as they near their limits (`CONFIG.warn`).
-- **Panels** dim while they have little to do and light up when busy (`CONFIG.wake`).
+- **Traces** show the last 90 seconds and zoom in on what happened in them, so read the scale beside
+  each. The thin gauge next to it shows where that is in the full range. The small triangle marks the peak.
+- **Thread activity** has a row per CPU thread, the two of a core together, on a log color scale.
+- **Readings** are white and their traces cyan, then yellow, then magenta as they pass their limits
+  (`CONFIG.warn`), which are marked on the gauges and drawn as dashed lines when in view.
+- **Panels** light up when busy (`CONFIG.wake`).
 - **The rain** falls faster, denser and brighter with the load, and turns from cyan to yellow and
   magenta as the hotter of CPU and GPU warms up (`CONFIG.rainSpeed`, `rainDensity`, `rainHeat`).
 
@@ -170,7 +177,7 @@ goes back to normal:
 
 ### Minor glitches
 
-Between those, every 8–15 minutes (random), something small goes wrong for a few seconds:
+Between those, every 3–6 minutes (random), something small goes wrong for a few seconds:
 
 | Glitch | Preview | What happens |
 |---|---|---|
@@ -180,8 +187,14 @@ Between those, every 8–15 minutes (random), something small goes wrong for a f
 | Power fluctuation | `?event=brownout` | the whole HUD browns out and flickers, the rain stalls, the PSU reports a 12V dip |
 | Inbound probe | `?event=probe` | someone scans your ports; the NET panel and ICE show it, the ICE deflects it |
 | Alignment fault | `?event=drift` | a panel gets knocked out of its slot, then recalibrates back |
+| Sensor fault | `?event=sky` | the weather flips through every sky, then settles on an impossible one (acid rain, ash fall, blood moon ...), which can tint the rain too |
+| Signal hijack | `?event=hijack` | the tech news switches to Arabic script word by word, right to left, then gets decoded back |
+| Net dive | `?event=dive` | the GPU's traces lift off and become a landscape, flown over to the Blackwall, which splits open and slams shut |
+| Routing fault | `?event=reroute` | two panels trade places for a few seconds |
 
-A panel taken over by a glitch pauses its stats updates and catches up as soon as it ends.
+A panel whose readings are taken over by a glitch pauses its stats updates and catches up as soon as it
+ends. The net dive and the routing fault leave the numbers live. None of the last five glitches
+comes round again.
 The gap between glitches is `CONFIG.events.minorEveryMin`.
 
 ### Corporate takeover
@@ -267,7 +280,7 @@ Outside 10:00–23:00 that moves it to the next time within those hours. Timing 
 it was (without the damage).
 
 Using **Show Desktop** (Meta+D) plays a glitch right away, unless an event ran in the last
-5 minutes, so you get to see them even though the desktop is usually covered by windows.
+90 seconds, so you get to see them even though the desktop is usually covered by windows.
 
 The backend keeps the schedule (and any takeover in progress) in `~/.local/state/cyberhud/schedule.json`, so reinstalling,
 logging in again or restarting Plasma carries on with the same countdown (anything that came
@@ -313,17 +326,17 @@ renderer, plasmashell, kwin and Xorg:
 
 | Setting | CPU (one core = 100%) |
 |---|---|
-| default (rain at 20 fps, graphs step every second) | ~21% |
+| default (rain at 20 fps) | ~21% |
 | `?fps=12` | ~17% |
 | `?rain=0` (no rain) | ~11% |
 | screen locked | near 0 (nothing is drawn) |
 
 (Measured 2026-10-09, 30 s each, desktop otherwise idle.) The backend itself uses about 1%
 of one core. Every frame the page draws becomes a full-screen texture that plasmashell has
-to repaint, so the page keeps frames rare. Only the rain animates continuously. Each panel,
-core bar and graph picks up new stats at its own moment within the second, so the screen
-ripples instead of changing all at once, but those updates are applied inside rain frames
-and add no frames of their own. With the rain off they are batched into four slots per
+to repaint, so the page keeps frames rare. The traces slide and the weather and news are drawn inside the
+rain's frames, taking turns, so they add none of their own. Each panel picks up new readings at
+its own moment within the second, so the screen ripples instead of changing all at once. With
+the rain off the traces step once a second instead, and updates are batched into four slots per
 second, plus the clock's half-second tick.
 
 To change these, add URL options to the wallpaper URL (right-click desktop >
@@ -334,11 +347,10 @@ Configure Desktop and Wallpaper > CyberHUD > Dashboard URL), for example
 |---|---|
 | `fps=N` | rain frame rate (default 20) |
 | `rain=0` | no digital rain |
-| `smooth=1` | smooth-scrolling graphs at `fps` (prettier, roughly +7% CPU) |
 | `crt=0` | no scanline/vignette overlay |
 | `bottom=N` | space kept clear for the Plasma panel, in 1080p pixels (default 58) |
 | `alert=1` | force red alert on, to preview it |
-| `event=NAME` | play an event 2 s after load: `ice`, `angel`, `laughing`, a minor glitch: `tear`, `signal`, `corrupt`, `brownout`, `probe`, `drift`, the corporate `takeover` / `reclaim`, or the `getaway` / `escape` |
+| `event=NAME` | play an event 2 s after load: `ice`, `angel`, `laughing`, a minor glitch: `tear`, `signal`, `corrupt`, `brownout`, `probe`, `drift`, `sky`, `hijack`, `dive`, `reroute`, the corporate `takeover` / `reclaim`, or the `getaway` / `escape` |
 | `corp=NAME` | show a corp's takeover theme: `arasaka`, `militech`, `shinra`, `weyland`, `tessier` |
 | `getaway=N` | jump straight into an N-minute getaway chase (with `event=getaway`: its length) |
 

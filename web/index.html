@@ -15,7 +15,10 @@
   --magenta: #FF2A6D;
   --dim: #5f93a8;
   --bright: #E8F9FF;
-  --panel: rgba(10, 4, 24, .6);
+  --label: #8fb4c4;            /* text on the instruments: names, */
+  --note: #6f93a5;             /* statistics and scales, */
+  --line: #5d8092;             /* and their units, grids and axes */
+  --panel: rgba(5, 3, 14, .9);
   --cut: 22px;                 /* size of the 45° corner cuts */
   --rain-opacity: .28;         /* set by the rain as the load changes, see CONFIG.rainOpacity */
   --scanlines: .22;            /* darkness of the CRT lines, 0 to disable */
@@ -52,7 +55,8 @@
   --magenta: #FF0044;
   --dim: #8a3a44;
   --bright: #FFE8E6;
-  --panel: rgba(28, 2, 8, .8);
+  --label: #d08f8d; --note: #b06f72; --line: #94545c;
+  --panel: rgba(20, 2, 7, .9);
 }
 
 @font-face { font-family: 'Orbitron'; src: url(fonts/Orbitron-VF.ttf) format('truetype'); font-weight: 400 900; font-display: block; }
@@ -159,6 +163,7 @@ body.blink-off .blink, .blinker.dark { visibility: hidden; }
 /* the panel(s) causing the alert flash their border on the shared half-second blink */
 .panel.crit::before { opacity: 1; background: var(--magenta); }
 body.blink-off .panel.crit::before { opacity: .15; }
+.panel.crit::before { transition: none; }
 
 /* ---------------------------------------------------------------- random events */
 #event { position: absolute; inset: 0; z-index: 5; display: none; align-items: center; justify-content: center; pointer-events: none; }
@@ -301,7 +306,7 @@ body.blink-off .hex.alt, body:not(.blink-off) .hex:not(.alt) { opacity: .3; }
 
 /* ---------------------------------------------------------------- panels */
 .panel {
-  --c: var(--cyan); --ct: rgba(0, 240, 255, .12);
+  --c: var(--cyan);
   position: relative; min-height: 0; box-sizing: border-box;
   padding: 40px 22px 18px;
   background: var(--panel);
@@ -317,10 +322,9 @@ body.blink-off .hex.alt, body:not(.blink-off) .hex:not(.alt) { opacity: .3; }
     calc(100% - var(--cut) - .6px) calc(100% - 1.5px), calc(100% - 1.5px) calc(100% - var(--cut) - .6px),
     calc(100% - 1.5px) 1.5px, calc(var(--cut) + .6px) 1.5px);
 }
-/* the tints are set from the palette by loadColors() */
-.yellow  { --c: var(--yellow);  --ct: var(--yellow-t, rgba(252, 238, 10, .10)); }
-.magenta { --c: var(--magenta); --ct: var(--magenta-t, rgba(255, 42, 109, .12)); }
-.cyan    { --c: var(--cyan);    --ct: var(--cyan-t, rgba(0, 240, 255, .10)); }
+.yellow { --c: var(--yellow); }
+.magenta { --c: var(--magenta); }
+.cyan { --c: var(--cyan); }
 
 .tag {
   position: absolute; left: 0; top: 0; height: 28px; box-sizing: border-box;
@@ -335,22 +339,11 @@ body.blink-off .hex.alt, body:not(.blink-off) .hex:not(.alt) { opacity: .3; }
 label { color: var(--dim); letter-spacing: 2px; }
 .mag { color: var(--magenta) !important; }
 
-/* stat blocks */
-.stats { display: flex; gap: 46px; align-items: flex-end; }
-.stat { display: flex; align-items: baseline; gap: 10px; }
-.stat label { font-size: 24px; }
-.stat b { font-size: 56px; line-height: .8; font-weight: normal; color: var(--bright); text-shadow: 0 0 10px rgba(232, 249, 255, .25); }
-.stat u { font-size: 26px; text-decoration: none; color: var(--c); }
-.stat.mag b { color: var(--magenta); text-shadow: 0 0 10px rgba(255, 42, 109, .45); }
-
 /* key/value rows */
 .kv { display: flex; align-items: baseline; gap: 12px; font-size: 26px; white-space: nowrap; }
 .kv label { font-size: 22px; min-width: 62px; }
 .kv span { flex: 1; overflow: hidden; text-overflow: ellipsis; }
-.kv em { font-style: normal; color: var(--c); font-size: 30px; }
-.kv.big { font-size: 34px; }
-.kv.big em { font-size: 40px; }
-.sub { color: var(--dim); font-size: 22px; }
+.kv em { font-style: normal; color: var(--bright); font-size: 30px; }
 
 /* segmented bars; the fill is a scaled element so updates are compositor-only */
 .bar { position: relative; height: 12px; flex: none; background: rgba(58, 111, 128, .18); overflow: hidden; }
@@ -358,108 +351,63 @@ label { color: var(--dim); letter-spacing: 2px; }
 .bar s { position: absolute; inset: 0; background: var(--bc, var(--c)); transform-origin: 0 50%; transform: scaleX(0); }
 .bar::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 6px, rgba(5, 1, 10, .9) 6px 8px); }
 
-/* graphs */
-.graph { position: relative; flex: 1 1 0; min-height: 50px; border-top: 1px solid rgba(58, 111, 128, .35); border-bottom: 1px solid rgba(58, 111, 128, .35); }
-.graph canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
-.graph .scale { position: absolute; right: 4px; top: 2px; font-size: 18px; color: var(--dim); }
-.legend { display: flex; gap: 22px; font-size: 24px; color: var(--dim); }
-.legend b { font-weight: normal; }
-
 /* ---------------------------------------------------------------- the panels */
-#mid, #procs { display: grid; gap: 16px; min-height: 0; }
-#procs { grid-template-columns: 1fr 1fr; }
+#hero, #mid, #procs { display: grid; gap: 16px; min-height: 0; }
+#hero, #procs { grid-template-columns: 1fr 1fr; }
 #hero:not(.with-gpu) { grid-template-columns: 1fr; }
 #hero:not(.with-gpu) #p-gpu { display: none; }
-/* CPU and GPU: the centerpiece */
-#hero { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; min-height: 0; }
-#hero .panel { padding: 0; display: block; }
-#hero .stats { position: absolute; left: 24px; right: 24px; top: 48px; z-index: 1; gap: 30px; }
-#hero .stat { white-space: nowrap; }
-#hero .stat b { font-size: 48px; }
-#hero #cpu-load { font-size: 38px; }
-#hero .graph { position: absolute; left: 2px; right: 2px; top: 100px; height: 118px; border: 0; }
-#hero .graph .scale { display: none; }
-#hero #cores, #hero .rows { position: absolute; left: 24px; right: 24px; bottom: 16px; height: 118px; z-index: 1; }
-
-/* one upright meter per thread, with a cap that holds the last peak */
-#cores { display: flex; gap: 10px; }
-.core { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
-.core label { order: 3; font-size: 18px; line-height: .8; letter-spacing: 0; }
-.core b { order: 2; font-size: 23px; line-height: .9; text-align: center; color: var(--bright); }
-.core .bar { order: 1; width: 100%; height: auto; flex: 1; }
-.core .bar s { transform-origin: 50% 100%; transform: scaleY(0); }
-.core .bar::after { background: repeating-linear-gradient(0deg, transparent 0 5px, rgba(5, 1, 10, .9) 5px 7px); }
-.core .bar i { position: absolute; left: 0; top: 0; width: 100%; height: 3px; background: var(--bright); opacity: .75; z-index: 1; }
-#hero .rows { display: flex; flex-direction: column; justify-content: space-between; }
-#hero .rows .kv { line-height: 1; margin-bottom: 5px; }
-#hero .rows .bar { height: 18px; }
-
-/* the rest: smaller, with the history behind the numbers */
 #mid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr); }
-#mid .panel { padding: 40px 22px 12px; }
-#mid .panel > :not(.tag):not(.graph):not(.legend):not(.nosig):not(.tearbar) { position: relative; z-index: 1; }
-#mid .graph { position: absolute; left: 2px; right: 2px; bottom: 2px; height: 105px; border: 0; opacity: .32; }
-#mid .graph .scale { display: none; }
-#disks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 30px; }
-#p-data .legend { position: absolute; right: 24px; top: 5px; z-index: 1; }
-.disk { gap: 2px; } .disk .kv { line-height: 1.02; }
-.disk .kv[style] { font-size: 22px !important; }
-#disks .disk .io { font-size: 16px; letter-spacing: 0; }
-#disks .disk .kv[style] { gap: 8px; }
-
-/* the bottom row: feeds from outside the PC, the weather and the news */
 #procs { height: 206px; }
-#procs .panel { padding: 0; display: block; }
-#procs canvas.pv { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
-#wx { position: absolute; left: 214px; top: 46px; width: 250px; white-space: nowrap; font-size: 23px; line-height: 27px; }
-#wx b { font-size: 48px; line-height: 44px; font-weight: normal; color: var(--bright); }
-#wx b + u { text-decoration: none; color: var(--c); font-size: 26px; margin-left: 4px; }
-#wx .note { margin-left: 0; font-size: 28px; line-height: 44px; }
-#wx span { color: var(--bright); }
-#wx em { font-style: normal; color: var(--c); margin-left: 16px; letter-spacing: 1px; }
-#wx label { display: inline-block; width: 88px; font-size: 20px; }
-#news { position: absolute; left: 24px; top: 44px; width: 452px; bottom: 14px; }
-#news .src { display: flex; gap: 14px; font-size: 22px; line-height: 24px; color: var(--c); letter-spacing: 1px; }
-#news .src em { font-style: normal; color: var(--dim); }
-#news .head { margin-top: 5px; height: 96px; overflow: hidden; font-size: 29px; line-height: 31px; color: var(--bright); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow-wrap: anywhere; word-break: normal; }
-#news .head s { text-decoration: none; color: var(--c); }
-#queue { position: absolute; left: 506px; right: 26px; top: 42px; font-size: 22px; line-height: 29px; }
-#queue div { display: flex; gap: 10px; height: 30px; white-space: nowrap; border-bottom: 1px solid rgba(95, 147, 168, .18); }
-#queue span { flex: 1; overflow: hidden; text-overflow: ellipsis; color: var(--bright); }
-#queue em { font-style: normal; font-size: 19px; color: var(--dim); }
-#queue div:nth-child(1) span { opacity: .95; } #queue div:nth-child(3) span { opacity: .75; } #queue div:nth-child(4) span { opacity: .6; } #queue div:nth-child(5) span { opacity: .45; }
-#cpu-top { position: absolute; left: 200px; top: 5px; font-size: 22px; color: var(--bright); white-space: nowrap; }
-#cpu-top label { margin-right: 10px; }
 
-/* numbers are white until they are worth a look; the panel's color stays on its tag and border */
-.kv em, #io-r, #io-w { color: var(--bright) !important; }
-.speeds span { color: var(--bright); }
-#stage .lv1 { color: var(--yellow) !important; } #stage .lv2 { color: var(--magenta) !important; }
+/* instruments: a canvas, text on top of it, both placed in panel units by the script */
+.inst { padding: 0; display: block; font-family: 'Rajdhani', var(--jp), sans-serif; font-weight: 600; }
+.inst::before { opacity: .55; transition: opacity 1s; }
+.inst .pv { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.inst .meta { top: 7px; font-size: 17px; letter-spacing: 1.5px; color: var(--label); }
+.inst .top { position: absolute; left: 196px; top: 7px; font-size: 17px; letter-spacing: .5px; white-space: nowrap; }
+.inst .top label { margin-right: 10px; letter-spacing: 1.5px; color: var(--label); }
+.tele, .tele > * { position: absolute; white-space: pre; line-height: 1; }
+.tele { left: 0; top: 0; right: 0; bottom: 0; }
+.tele .n { font-size: 16px; letter-spacing: 1.5px; color: var(--label); }
+.tele .u { font-size: 14px; letter-spacing: .5px; color: var(--line); }
+.tele .v { font-size: 31px; font-weight: 700; color: var(--bright); font-feature-settings: 'tnum'; }
+.tele .s { font-size: 14px; letter-spacing: .3px; color: var(--note); }
+.tele .cap { font-size: 15px; letter-spacing: 1.5px; color: var(--label); }
+.tele .r { font-size: 15px; letter-spacing: .4px; color: var(--label); }
+.tele .t { font-size: 13px; color: var(--note); }
+.tele .t.now { text-align: right; color: var(--bright); }
+.tele .hot { color: var(--bright); }
+.tele .right { text-align: right; }
+.tele .cut { overflow: hidden; text-overflow: ellipsis; }
 
-/* quiet panels rest, busy ones light up */
-.panel::before { transition: opacity 1s; }
-.panel > * { transition: opacity 1s; }
-.panel.quiet::before { opacity: .3; }
-.panel.quiet > :not(.nosig):not(.tearbar) { opacity: .62; }
-.panel.quiet > .graph, #mid .panel.quiet > .graph { opacity: .22; }
-.panel.busy { background: linear-gradient(to bottom, var(--ct), transparent 70%), var(--panel); }
-.panel.busy::before { opacity: 1; }
-.panel.busy::after {   /* a lit strip down its side */
+/* busy panels light up */
+.inst.busy::before { opacity: 1; }
+.inst.busy::after {   /* a lit strip down its side */
   content: ''; position: absolute; left: 0; top: 40px; bottom: 0; width: 7px; pointer-events: none;
   background: repeating-linear-gradient(to bottom, var(--c) 0 10px, transparent 10px 13px);
 }
-.panel.crit > * { opacity: 1 !important; }
 
-.disk { display: flex; flex-direction: column; gap: 2px; }
-.disk .kv { font-size: 25px; }
-.disk .kv em { font-size: 27px; }
-.disk .io { color: var(--dim); }
-.disk.down .kv em { color: var(--magenta) !important; }
-.speeds { display: flex; gap: 26px; align-items: baseline; }
-.speeds div { font-size: 46px; line-height: 1; white-space: nowrap; }
-.speeds u { text-decoration: none; font-size: 24px; color: var(--dim); }
-.dn { color: var(--cyan); }
-.up { color: var(--magenta); }
+/* the bottom row: feeds from outside the PC, the weather and the news */
+#wx { position: absolute; left: 214px; top: 42px; width: 262px; white-space: nowrap; font-size: 18px; line-height: 26px; }
+#wx b { font-size: 38px; line-height: 44px; font-weight: 700; color: var(--bright); }
+#wx b + u { text-decoration: none; color: var(--label); font-size: 20px; margin-left: 3px; }
+#wx em { font-style: normal; color: var(--cyan); margin-left: 14px; letter-spacing: 1px; font-size: 18px; }
+#wx em.note { margin-left: 0; font-size: 21px; line-height: 44px; }
+#wx span { color: var(--bright); }
+#wx label { display: inline-block; width: 78px; font-size: 15px; letter-spacing: 1.5px; color: var(--label); }
+#news { position: absolute; left: 24px; top: 42px; width: 452px; bottom: 14px; }
+#news .src { display: flex; gap: 12px; font-size: 16px; line-height: 20px; color: var(--cyan); letter-spacing: 1.5px; }
+#news .src em { font-style: normal; color: var(--note); }
+#news .head { margin-top: 7px; height: 93px; overflow: hidden; font-size: 27px; line-height: 31px; color: var(--bright); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow-wrap: anywhere; word-break: normal; }
+#news .head.long { font-size: 22px; line-height: 26px; -webkit-line-clamp: 4; height: 104px; }
+/* a letter still being decoded: a glyph drawn over the space the letter will take */
+#news .head i { position: relative; font-style: normal; color: transparent; }
+#news .head i::before { content: attr(data-g); position: absolute; left: 0; color: var(--cyan); }
+#queue { position: absolute; left: 506px; right: 26px; top: 42px; font-size: 17px; line-height: 29px; }
+#queue div { display: flex; gap: 10px; height: 30px; white-space: nowrap; border-bottom: 1px solid var(--line-t, rgba(93, 128, 146, .2)); box-sizing: border-box; }
+#queue span { flex: 1; overflow: hidden; text-overflow: ellipsis; color: var(--bright); }
+#queue em { font-style: normal; font-size: 14px; color: var(--note); }
+#queue div:nth-child(1) span { opacity: .95; } #queue div:nth-child(3) span { opacity: .8; } #queue div:nth-child(4) span { opacity: .68; } #queue div:nth-child(5) span { opacity: .55; }
 
 /* ---------------------------------------------------------------- footer */
 footer { display: flex; justify-content: space-between; font-size: 28px; letter-spacing: 2px; padding: 0 4px; }
@@ -550,73 +498,45 @@ footer { display: flex; justify-content: space-between; font-size: 28px; letter-
   <div id="hazard-row"><div class="hazard"></div><div id="alert-banner"></div></div>
 
   <div id="hero">
-    <section class="panel yellow" id="p-cpu">
+    <section class="panel inst yellow" id="p-cpu">
       <div class="tag">CPU<i>// 演算</i></div>
-      <div id="cpu-top"><label>TOP</label><span id="top-cpu"></span></div>
+      <canvas class="pv"></canvas><div class="tele"></div>
+      <div class="top"><label>TOP</label><span id="top-cpu"></span></div>
       <div class="meta" id="cpu-meta"></div>
-      <div class="graph" id="g-cpu"><canvas></canvas></div>
-      <div class="stats">
-        <div class="stat"><label>TOTAL</label><b id="cpu-total">0.0</b><u>%</u></div>
-        <div class="stat"><label>FREQ</label><b id="cpu-freq">0.00</b><u>GHz</u></div>
-        <div class="stat"><label>TEMP</label><b id="cpu-temp">--</b><u>°C</u></div>
-        <div class="stat"><label>LOAD</label><b id="cpu-load">0.00 0.00 0.00</b></div>
-      </div>
-      <div id="cores"></div>
     </section>
-    <section class="panel magenta" id="p-gpu">
+    <section class="panel inst magenta" id="p-gpu">
       <div class="tag">GPU<i>// 描画</i></div>
+      <canvas class="pv"></canvas><div class="tele"></div>
       <div class="meta" id="gpu-name"></div>
-      <div class="graph" id="g-gpu"><canvas></canvas></div>
-      <div class="stats">
-        <div class="stat"><label>UTIL</label><b id="gpu-util">0</b><u>%</u></div>
-        <div class="stat"><label>TEMP</label><b id="gpu-temp">--</b><u>°C</u></div>
-        <div class="stat"><label>FAN</label><b id="gpu-fan">--</b></div>
-      </div>
-      <div class="rows">
-        <div><div class="kv"><label>VRAM</label><span id="gpu-mem">0.0 / 0.0 GiB</span><em id="gpu-mem-pct">0%</em></div><div class="bar" id="gpu-bar"><s></s></div></div>
-        <div><div class="kv"><label>PWR</label><span id="gpu-pwr">-- W</span></div><div class="bar" id="pwr-bar"><s></s></div></div>
-      </div>
     </section>
   </div>
 
   <div id="mid">
-    <section class="panel magenta" id="p-mem">
+    <section class="panel inst magenta" id="p-mem">
       <div class="tag">MEM<i>// 記憶</i></div>
-      <div class="kv big"><label>RAM</label><span><b id="mem-used">0.0</b> <span class="sub">/ <span id="mem-total">0</span> GiB</span></span><em id="mem-pct">0%</em></div>
-      <div class="bar" id="mem-bar"><s></s></div>
-      <div class="kv"><label>SWAP</label><span id="swap">0.0 / 0.0 GiB</span><em id="swap-pct">0%</em></div>
-      <div class="bar thin" id="swap-bar"><s></s></div>
-      <div class="kv" id="mem-top"><label>TOP</label><span id="top-mem"></span><em id="top-mem-size"></em></div>
-      <div class="graph" id="g-mem"><canvas></canvas><div class="scale">100%</div></div>
+      <canvas class="pv"></canvas><div class="tele"></div>
+      <div class="meta" id="mem-meta"></div>
     </section>
-
-    <section class="panel yellow" id="p-data">
+    <section class="panel inst yellow" id="p-data">
       <div class="tag">DATA<i>// 保存</i></div>
-      <div id="disks"></div>
-      <div class="legend"><span>R <b id="io-r">0 B/s</b></span><span>W <b id="io-w">0 B/s</b></span></div>
-      <div class="graph" id="g-io"><canvas></canvas><div class="scale"></div></div>
+      <canvas class="pv"></canvas><div class="tele"></div>
+      <div class="meta" id="data-meta"></div>
     </section>
-
-    <section class="panel cyan" id="p-net">
+    <section class="panel inst cyan" id="p-net">
       <div class="tag">NET<i>// 接続</i></div>
-      <div class="kv"><label>IP</label><span id="net-ip">--</span><em id="net-if" style="font-size:24px">--</em></div>
-      <div class="speeds">
-        <div class="dn">▼ <span id="net-down">0</span> <u id="net-down-u">B/s</u></div>
-        <div class="up">▲ <span id="net-up">0</span> <u id="net-up-u">B/s</u></div>
-      </div>
-      <div class="kv"><label>SESSION</label><span><span class="dn">▼ <span id="net-tdown">0 B</span></span>&nbsp;&nbsp;<span class="up">▲ <span id="net-tup">0 B</span></span></span></div>
-      <div class="graph" id="g-net"><canvas></canvas><div class="scale"></div></div>
+      <canvas class="pv"></canvas><div class="tele"></div>
+      <div class="meta" id="net-meta"></div>
     </section>
   </div>
 
   <div id="procs">
-    <section class="panel cyan" id="p-weather">
+    <section class="panel inst cyan" id="p-weather">
       <div class="tag">WEATHER<i>// 天気</i></div>
       <div class="meta" id="wx-meta"></div>
       <canvas class="pv"></canvas>
       <div id="wx"></div>
     </section>
-    <section class="panel magenta" id="p-news">
+    <section class="panel inst magenta" id="p-news">
       <div class="tag">TECH NEWS<i>// 情報</i></div>
       <div class="meta" id="news-meta"></div>
       <canvas class="pv"></canvas>
@@ -645,24 +565,23 @@ footer { display: flex; justify-content: space-between; font-size: 28px; letter-
    ============================================================ */
 const params = new URLSearchParams(location.search);
 const CONFIG = {
-  fps: Number(params.get('fps') ?? 20),          // rain + graph animation cap
+  fps: Number(params.get('fps') ?? 20),          // animation cap: the rain, and at half of it or less the traces
   rain: params.get('rain') !== '0',              // digital rain layer
-  smooth: params.get('smooth') === '1',          // smooth-scrolling graphs at `fps` (costly); default steps once per second
   pollMs: 1000,                     // stats refresh
   lockedPollMs: 2000,               // while the screen is locked
   staleSec: 5,                      // the same sample for this long isn't shown as live: the backend answers, but stopped sampling
-  graphPoints: 90,                  // seconds of history per graph
+  graphPoints: 90,                  // seconds of history per trace
   rainScale: 0.5,                   // rain is drawn at half resolution and upscaled (cheaper, softer)
   rainFontPx: 15,                   // in rain-canvas pixels
   rainDensity: [0.34, 1],           // share of columns that are active: idle, full load
   rainSpeed: [0.35, 2.45],          // and how fast they fall
   rainOpacity: [0.28, 0.7],         // and how bright they are
   rainHeat: [50, 82],               // °C of the hotter of CPU and GPU: all cyan below the first, yellow and magenta toward the second
-  warn: {                           // a reading is white, then yellow from the first value, magenta from the second
-    cpu: [70, 90], cpuTemp: [72, 82], gpu: [70, 95], gpuTemp: [74, 81], vram: [80, 94], mem: [75, 90], swap: [40, 80], disk: [80, 92],
+  warn: {                           // a reading is white, then yellow from the first value, magenta from the second (where `alert` below starts, if it has one)
+    cpu: [70, 90], cpuTemp: [72, 85], gpu: [70, 95], gpuTemp: [74, 83], vram: [80, 94], mem: [75, 92], swap: [40, 80], disk: [80, 95],
   },
-  wake: {                           // a panel dims while its activity is under the first value, lights up from the second
-    'p-cpu': [10, 45], 'p-gpu': [12, 60], 'p-mem': [30, 75], 'p-data': [1, 40], 'p-net': [.2, 10],   // %, or MB/s
+  wake: {                           // a panel lights up while its activity is over this: %, or MB/s
+    'p-cpu': 45, 'p-gpu': 60, 'p-mem': 75, 'p-data': 40, 'p-net': 10,
   },
   feedPollMs: 60000,                // how often the page asks the backend for the weather and the news
   newsHoldSec: 14,                  // seconds per headline
@@ -684,7 +603,7 @@ const CONFIG = {
   },
   events: {                         // cosmetic random events (ICE failure, Pattern Blue, Laughing Man)
     everyMin: [120, 240],           // random gap between events, in minutes
-    minorEveryMin: [8, 15],         // minor glitches (signal tear, power dip, port probe ...), a few seconds each
+    minorEveryMin: [3, 6],          // minor glitches (signal tear, net dive, power dip ...), a few seconds each
     retryMin: [5, 15],              // if one is due while locked/fullscreen/alerting, try again after this
     preview: params.get('event'),   // ?event=NAME plays it 2 s after load (any event: major, minor, takeover, reclaim, getaway, escape)
   },
@@ -705,13 +624,11 @@ const $ = id => document.getElementById(id);
 const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const COLORS = {};
 function loadColors() {
-  for (const k of ['yellow', 'cyan', 'magenta', 'dim', 'bright', 'bg']) COLORS[k] = css('--' + k);
+  for (const k of ['yellow', 'cyan', 'magenta', 'dim', 'bright', 'bg', 'label', 'note', 'line']) COLORS[k] = css('--' + k);
   // glows and tints that CSS can't derive from a variable (no color-mix() in QtWebEngine 5.15)
   const r = document.documentElement.style;
   r.setProperty('--glow', rgba(COLORS.cyan, .45));
-  r.setProperty('--yellow-t', rgba(COLORS.yellow, .10));
-  r.setProperty('--magenta-t', rgba(COLORS.magenta, .12));
-  r.setProperty('--cyan-t', rgba(COLORS.cyan, .10));
+  r.setProperty('--line-t', rgba(COLORS.line, .2));
 }
 function rgba(hex, a) {
   const h = hex.replace('#', '');
@@ -729,20 +646,6 @@ function setBar(el, pct, color) {
   s.style.transform = `scaleX(${v})`;
   if (color !== undefined) el.style.setProperty('--bc', color);
 }
-/* an upright meter, with a cap that holds the last peak and sinks back */
-const peaks = new Map();
-function setMeter(el, pct) {
-  const v = Math.max(0, Math.min(100, pct || 0)), p = Math.max(v, (peaks.get(el) || 0) - 5);
-  peaks.set(el, p);
-  el.firstElementChild.style.transform = `scaleY(${v / 100})`;
-  el.lastElementChild.style.top = `calc(${(100 - p).toFixed(1)}% - ${p > 4 ? 0 : 3}px)`;
-}
-/* color a reading by its limits in CONFIG.warn */
-function mark(el, v, [a, b]) {
-  if (typeof el === 'string') el = $(el);
-  el.classList.toggle('lv1', v != null && v >= a && v < b);
-  el.classList.toggle('lv2', v != null && v >= b);
-}
 const pad = n => String(n).padStart(2, '0');
 
 function fmtSize(b) {
@@ -758,15 +661,15 @@ function rateParts(bps) {
 }
 const fmtRate = bps => rateParts(bps).join(' ');
 const gib = b => (b / 1073741824).toFixed(1);
-function loadColor(p) { return p >= 80 ? COLORS.magenta : p >= 50 ? COLORS.yellow : COLORS.cyan; }
 
 /* ============================================================
    Stage scaling: layout is authored at 1080px tall; it is scaled
    to fit the screen and widened to fill any aspect ratio.
    ============================================================ */
 const stage = $('stage');
+let stageScale = 1;
 function fitStage() {
-  const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+  const s = stageScale = Math.min(innerWidth / 1920, innerHeight / 1080);
   stage.style.width = (innerWidth / s) + 'px';
   stage.style.height = (innerHeight / s) + 'px';
   stage.style.transform = `scale(${s})`;
@@ -774,118 +677,351 @@ function fitStage() {
 }
 
 /* ============================================================
-   Graphs
+   Instruments: CPU, GPU, MEM, DATA and NET. Each panel is a canvas with the traces on a
+   shared time axis, and text elements over it (so the glitches can reach the readings).
    ============================================================ */
-class Graph {
-  constructor(id, series, opts = {}) {
-    this.box = $(id);
-    this.cv = this.box.querySelector('canvas');
-    this.ctx = this.cv.getContext('2d');
-    this.scaleEl = this.box.querySelector('.scale');
-    this.series = series.map(s => ({ ...s, data: [] }));
-    this.max = opts.max || null;          // fixed max, or autoscale
-    this.floor = opts.floor || 1;         // smallest autoscale max
-    this.fmt = opts.fmt || (v => v.toFixed(0));
-    this.n = CONFIG.graphPoints;
-    this.bars = opts.bars;                // lit columns instead of a line
-    this.scale = this.max || this.floor;
-    this.count = 0;
-    this.t0 = performance.now();
-    new ResizeObserver(() => this.resize()).observe(this.box);
-  }
-  resize() {
-    const r = this.box.getBoundingClientRect();
-    const dpr = devicePixelRatio || 1;
-    this.cv.width = Math.max(1, Math.round(r.width * dpr));
-    this.cv.height = Math.max(1, Math.round(r.height * dpr));
-    this.k = (r.height / Math.max(1, this.box.offsetHeight)) * dpr;  // stage px -> canvas px
-  }
-  clear() { for (const s of this.series) s.data = []; }
-  /* push() records a sample; show() scrolls it into view. They are split so each
-     graph can step at its own moment instead of all of them on the same frame. */
-  push(values) {
-    this.series.forEach((s, i) => { s.data.push(values[i] || 0); if (s.data.length > this.n + 2) s.data.shift(); });
-    this.count++;
-    if (CONFIG.smooth) this.show();   // smooth graphs scroll continuously anyway
-  }
-  show() {
-    this.t0 = performance.now();
-    if (!this.max) {
-      let m = this.floor;
-      for (const s of this.series) for (const v of s.data) if (v > m) m = v;
-      this.target = m * 1.15;
-      if (this.scaleEl) setText(this.scaleEl, this.fmt(this.target));
-      if (!CONFIG.smooth) this.scale = this.target;
-    }
-    if (!CONFIG.smooth) this.draw(this.t0 + CONFIG.pollMs);
-  }
-  drawBars() {
-    const { ctx, cv } = this, W = cv.width, H = cv.height, k = this.k || 1;
-    const s = this.series[0], d = s.data, step = W / this.n, color = COLORS[s.color];
-    ctx.clearRect(0, 0, W, H);
-    const fill = ctx.createLinearGradient(0, 0, 0, H);
-    fill.addColorStop(0, rgba(color, .8)); fill.addColorStop(1, rgba(color, .12));
-    d.forEach((v, j) => {
-      const x = W - (d.length - j) * step, h = Math.max(2 * k, v / this.max * (H - 4 * k)), age = (d.length - 1 - j) / this.n;
-      if (x < -step) return;
-      ctx.globalAlpha = Math.max(.1, .95 - age * .75);
-      ctx.fillStyle = fill; ctx.fillRect(x, H - h, step - 2 * k, h);
-      ctx.fillStyle = j === d.length - 1 ? COLORS.bright : color; ctx.fillRect(x, H - h, step - 2 * k, 3 * k);
-    });
-    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'destination-out';   // cut into segments, like the bars
-    for (let y = H - 7 * k; y > 0; y -= 7 * k) ctx.fillRect(0, y, W, 2 * k);
-    ctx.globalCompositeOperation = 'source-over';
-  }
-  draw(now) {
-    if (this.bars) return this.drawBars();
-    const { ctx, cv } = this;
-    const W = cv.width, H = cv.height, k = this.k || 1;
-    if (!this.max && this.target) this.scale += (this.target - this.scale) * 0.15;
-    const frac = Math.min(1, (now - this.t0) / CONFIG.pollMs);
-    const step = W / (this.n - 1);
-    ctx.clearRect(0, 0, W, H);
+const view = id => {
+  const el = $(id), cv = el.querySelector('.pv');
+  const v = { el, cv, ctx: cv.getContext('2d'), w: 0, h: 0 };
+  v.fit = () => {     // sized to the screen, drawn in the panel's own units; true when it was resized
+    const w = el.offsetWidth, h = el.offsetHeight, k = stageScale * (devicePixelRatio || 1), W = Math.round(w * k), H = Math.round(h * k);
+    if (!W || (cv.width === W && cv.height === H && v.w === w && v.h === h)) return false;
+    cv.width = W; cv.height = H; v.w = w; v.h = h; v.ctx.setTransform(W / w, 0, 0, H / h, 0, 0);
+    return true;
+  };
+  return v;
+};
+const SPAN = CONFIG.graphPoints, GIB = 1073741824;
+const numeral = px => `600 ${px}px Rajdhani`;
+/* the next round number up: 1, 2, 2.5 or 5 times a power of ten */
+const nice = v => { const e = 10 ** Math.floor(Math.log10(v)), m = v / e; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * e; };
+/* a rate in three characters or so, for scales and statistics */
+const short = v => { const [n, u] = rateParts(v); return (n >= 10 ? Math.round(n) : v >= 1000 ? n.replace(/\.0$/, '') : n) + ({ 'KB/s': 'K', 'MB/s': 'M', 'GB/s': 'G' }[u] || ''); };
+const gpuOf = d => d.gpu || {};
 
-    // grid: 4 horizontal lines, vertical lines every 10 samples scrolling with the data
-    ctx.strokeStyle = rgba(COLORS.dim, .22);
-    ctx.lineWidth = Math.max(1, k * .8);
-    ctx.beginPath();
-    for (let i = 1; i < 4; i++) { const y = Math.round(H * i / 4) + .5; ctx.moveTo(0, y); ctx.lineTo(W, y); }
-    const len = this.series[0].data.length;
-    for (let j = 0; j < len; j++) {
-      if ((this.count - (len - 1 - j)) % 10 !== 0) continue;
-      const x = Math.round(W - (len - 1 - j) * step + (1 - frac) * step) + .5;
-      ctx.moveTo(x, 0); ctx.lineTo(x, H);
-    }
-    ctx.stroke();
+/* One channel per lane. `full` is its whole range, for the gauge beside the trace; the trace itself zooms to what
+   happened in the window, never closer than `zoom`. `warn` are its limits, or `share` when those are a % of `full`.
+   `size` is the panel at 1920x1080 and place() where things go in it, given how much wider and taller it is here. */
+const INST = {
+  'p-cpu': {
+    size: [922, 350],
+    place: ex => ({ top: 40, step: 67, inset: 17, name: 500 + ex / 2, x0: 532 + ex / 2, x1: 744 + ex, gauge: 754 + ex, val: 772 + ex, axis: 314, map: { x0: 50, x1: 438 + ex / 2, y0: 62, y1: 308 } }),
+    key: d => `${d.cpu.cores}/${d.cpu.threads}`, lay: layCpu, show: showCpu, draw: drawCpu,
+    lanes: [
+      { n: 'LOAD', u: '%', get: d => d.cpu.total, full: 100, zoom: 4, dec: 1, warn: CONFIG.warn.cpu },
+      { n: 'CLOCK', u: 'GHz', get: d => d.cpu.freq, full: 5, zoom: .4, dec: 2 },
+      { n: 'TEMP', u: '°C', get: d => d.cpu.temp, full: 100, zoom: 4, dec: 1, warn: CONFIG.warn.cpuTemp },
+      { n: 'RUN QUEUE', u: '1 MIN', get: d => d.cpu.load[0], full: d => d.cpu.threads, zoom: .4, dec: 2 },
+    ],
+  },
+  'p-gpu': {
+    size: [922, 350],
+    place: ex => ({ top: 40, step: 54, inset: 0, name: 24, x0: 116, x1: 752 + ex, gauge: 764 + ex, val: 784 + ex, axis: 314 }),
+    show: d => setText('gpu-name', (gpuOf(d).name || '--').replace(/^NVIDIA\s+(GeForce\s+)?/i, '')),
+    lanes: [
+      { n: 'CORE', u: '%', get: d => gpuOf(d).util, full: 100, zoom: 8, dec: 0, warn: CONFIG.warn.gpu },
+      { n: 'POWER', u: 'W', get: d => gpuOf(d).power, full: d => gpuOf(d).power_limit, zoom: 6, dec: 1, of: 'TDP' },
+      { n: 'TEMP', u: '°C', get: d => gpuOf(d).temp, full: 100, zoom: 4, dec: 0, warn: CONFIG.warn.gpuTemp },
+      { n: 'VRAM', u: 'GiB', get: d => gpuOf(d).mem_used / GIB, full: d => gpuOf(d).mem_total / GIB, zoom: .25, dec: 2, of: 'USED', share: CONFIG.warn.vram },
+      { n: 'FAN', u: '%', get: d => gpuOf(d).fan, full: 100, zoom: 6, dec: 0 },
+    ],
+  },
+  'p-mem': {
+    size: [522, 210],
+    place: (ex, ey) => ({ top: 38, step: 60 + ey, inset: 17, name: 24, x0: 62, x1: 358 + ex, gauge: 368 + ex, val: 386 + ex, axis: 102 + ey }),
+    lay: layMem, show: showMem, draw: drawMem,
+    lanes: [{ n: 'IN USE', u: 'GiB', get: d => d.mem.used / GIB, full: d => d.mem.total / GIB, zoom: .25, dec: 2, of: 'USED', share: CONFIG.warn.mem }],
+  },
+  'p-data': {
+    size: [783, 210],
+    place: (ex, ey) => ({ top: 38, step: 60 + ey / 2, inset: 17, name: 24, x0: 62, x1: 252 + ex / 2, val: 266 + ex / 2, axis: 162 + ey }),
+    key: d => d.disks.map(x => x.mount).join('|'), lay: layData, show: showData, draw: drawData,
+    lanes: [{ n: 'READ', rate: true, get: d => d.io.read, zoom: 1e5 }, { n: 'WRITE', rate: true, get: d => d.io.write, zoom: 1e5 }],
+  },
+  'p-net': {
+    size: [522, 210],
+    place: (ex, ey) => ({ top: 38, step: 60 + ey / 2, inset: 17, name: 24, x0: 62, x1: 358 + ex, val: 376 + ex, axis: 162 + ey }),
+    lay: layNet, show: showNet,
+    lanes: [{ n: 'DOWN', rate: true, get: d => d.net.down, zoom: 1e4 }, { n: 'UP', rate: true, get: d => d.net.up, zoom: 1e4 }],
+  },
+};
+for (const [id, p] of Object.entries(INST)) { p.id = id; p.v = view(id); p.tele = $(id).querySelector('.tele'); for (const L of p.lanes) L.data = []; }
+const CHANNELS = Object.values(INST).flatMap(p => p.lanes);
 
-    const top = this.max || this.scale || 1;
-    for (const s of this.series) {
-      const d = s.data;
-      if (d.length < 2) continue;
-      const pts = [];
-      for (let j = 0; j < d.length; j++) {
-        const x = W - (d.length - 1 - j) * step + (1 - frac) * step;
-        const y = H - Math.min(1, d[j] / top) * (H - 3 * k) - 1.5 * k;
-        pts.push(x, y);
-      }
-      const color = COLORS[s.color];
-      if (s.fill) {
-        ctx.beginPath();
-        ctx.moveTo(pts[0], H);
-        for (let i = 0; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
-        ctx.lineTo(pts[pts.length - 2], H);
-        ctx.closePath();
-        const g = ctx.createLinearGradient(0, 0, 0, H);
-        g.addColorStop(0, rgba(color, .32)); g.addColorStop(1, rgba(color, .02));
-        ctx.fillStyle = g; ctx.fill();
-      }
-      ctx.beginPath();
-      for (let i = 0; i < pts.length; i += 2) i ? ctx.lineTo(pts[i], pts[i + 1]) : ctx.moveTo(pts[i], pts[i + 1]);
-      ctx.lineJoin = 'round';
-      ctx.strokeStyle = rgba(color, .25); ctx.lineWidth = 6 * k; ctx.stroke();   // cheap glow
-      ctx.strokeStyle = color; ctx.lineWidth = 2 * k; ctx.stroke();
-    }
+/* ---- the text of a panel: laid out once, and again when the panel's size or what it lists changes */
+function put(p, cls, x, y, w, text = '') {
+  const e = document.createElement('div');
+  e.className = cls; e.style.left = x + 'px'; e.style.top = y + 'px'; if (w) e.style.width = w + 'px';
+  e.textContent = text; p.tele.append(e);
+  return e;
+}
+const laidFor = (p, d) => `${p.v.el.offsetWidth}/${p.v.el.offsetHeight}/${p.key ? p.key(d) : ''}`;
+function lay(p, d) {
+  p.laid = laidFor(p, d);
+  for (const e of p.tele.children) cache.delete(e);
+  p.tele.textContent = '';
+  const w = p.v.el.offsetWidth || p.size[0], h = p.v.el.offsetHeight || p.size[1];
+  p.ex = Math.max(0, w - p.size[0]); p.ey = Math.max(-16, h - p.size[1]);
+  const G = p.G = p.place(p.ex, p.ey);
+  p.lanes.forEach((L, i) => {
+    const y = G.top + i * G.step, above = G.inset > 0;      // the name above the trace, or left of it
+    L.y = y + G.inset + 4; L.h = G.step - G.inset - 9;
+    put(p, 'n', G.name, y + (above ? 0 : 9), 0, L.n);
+    L.unit = above ? put(p, 'u', G.name + 12 + L.n.length * 10.5, y + 1.5, 0, L.u) : put(p, 'u', G.name, y + 28, 0, L.u);
+    L.val = put(p, 'v', G.val, y + (above ? 13 : 3)); L.stat = put(p, 's', G.val, y + (above ? 44 : 35));
+  });
+  if (p.lay) p.lay(p, d);
+}
+function readout(p, d) {
+  if (p.laid !== laidFor(p, d)) lay(p, d);
+  for (const L of p.lanes) {
+    const now = L.data[L.data.length - 1];
+    L.val.style.color = levelColor(now, L.limits) || '';
+    if (L.avg == null) { setText(L.val, '--'); setText(L.stat, 'NO DATA'); continue; }
+    if (L.rate) { const [n, u] = rateParts(now); setText(L.val, n); setText(L.unit, u); setText(L.stat, `AVG ${short(L.avg)}   PK ${short(L.max)}`); continue; }
+    setText(L.val, now == null ? '--' : now.toFixed(L.dec));
+    setText(L.stat, `${L.of && L.top && now != null ? `${(now / L.top * 100).toFixed(0)}% ${L.of}` : 'AVG ' + L.avg.toFixed(L.dec)}   PK ${L.max.toFixed(L.dec)}`);
   }
+  if (p.show) p.show(d, p);
+}
+
+/* ---- samples. Both the stats and what /api/history remembers of them come through here */
+let heatHist = [], sampledTs = null, sampledAt = 0;
+function addSample(d) {
+  for (const L of CHANNELS) {
+    const v = L.get(d), top = typeof L.full === 'function' ? L.full(d) : L.full;
+    L.data.push(Number.isFinite(v) ? v : null); if (L.data.length > SPAN + 2) L.data.shift();
+    if (Number.isFinite(top)) L.top = top;
+  }
+  heatHist.push(d.cpu.per); if (heatHist.length > SPAN + 2) heatHist.shift();
+  sampledTs = d.ts;
+}
+function clearSamples() { for (const L of CHANNELS) L.data = []; heatHist = []; }
+/* each trace's scale and statistics, after new samples */
+function measure() {
+  sampledAt = performance.now();
+  for (const L of CHANNELS) {
+    const d = L.data.filter(v => v != null);
+    L.limits = L.share ? L.top && L.share.map(q => q / 100 * L.top) : L.warn;
+    if (!d.length) { L.avg = null; continue; }
+    const min = Math.min(...d), max = Math.max(...d), step = nice(Math.max(L.zoom, (max - min) * 1.15) / 2);
+    L.max = max; L.avg = d.reduce((a, b) => a + b, 0) / d.length; L.peak = L.data.lastIndexOf(max);
+    L.lo = L.rate ? 0 : Math.max(0, Math.floor((min - step * .05) / step) * step);
+    L.hi = L.lo + step * 2; while (L.hi < max) L.hi += step;
+    if (max <= L.top && L.hi > L.top) { L.lo = Math.max(0, L.top - (L.hi - L.lo)); L.hi = L.top; }     // no scale to 105%
+    L.step = step;
+    const e = Math.floor(Math.log10(step) + 1e-9);
+    L.tick = Math.max(0, -e + (step / 10 ** e % 1 > .01 ? 1 : 0));      // decimals its scale needs
+  }
+  paintHeat();
+}
+/* white, yellow and magenta by the limits in CONFIG.warn */
+const levelColor = (v, limits) => !limits || v == null ? null : v >= limits[1] ? COLORS.magenta : v >= limits[0] ? COLORS.yellow : null;
+
+/* ---- drawing */
+function drawAxis(c, x0, x1, y) {
+  c.font = numeral(13); c.textBaseline = 'alphabetic'; c.lineWidth = 1;
+  for (let s = 0; s <= SPAN; s += 5) {
+    const x = Math.round(x1 - (x1 - x0) * s / SPAN) + .5, major = s % 30 === 0;
+    c.strokeStyle = rgba(COLORS.line, major ? .8 : .4); c.beginPath(); c.moveTo(x, y - 2); c.lineTo(x, y + (major ? 6 : 3)); c.stroke();
+    if (major) { c.fillStyle = COLORS.note; c.textAlign = s === 0 ? 'right' : s === SPAN ? 'left' : 'center'; c.fillText(s ? `-${s} s` : 'NOW', x, y + 18); }
+  }
+  c.strokeStyle = rgba(COLORS.line, .5); c.beginPath(); c.moveTo(x0, y - 1.5); c.lineTo(x1, y - 1.5); c.stroke();
+}
+function drawLane(c, L, G, slide) {
+  const { y, h, data } = L, w = G.x1 - G.x0, step = w / (SPAN - 1), now = data[data.length - 1];
+  c.fillStyle = rgba(COLORS.line, .05); c.fillRect(G.x0, y, w, h);
+  c.lineWidth = 1; c.strokeStyle = rgba(COLORS.line, .17); c.beginPath();
+  for (let s = 10; s < SPAN; s += 10) { const x = Math.round(G.x1 - w * s / SPAN) + .5; c.moveTo(x, y); c.lineTo(x, y + h); }
+  c.stroke();
+  if (L.avg == null) return;
+  const Y = q => y + h - (q - L.lo) / (L.hi - L.lo) * h, X = j => G.x1 - (data.length - 1 - j) * step + (1 - slide) * step, color = levelColor(now, L.limits) || COLORS.cyan;
+  c.strokeStyle = rgba(COLORS.line, .3); c.beginPath();
+  for (let q = L.lo; q <= L.hi + 1e-9; q += L.step) { const yy = Math.round(Y(q)) + .5; c.moveTo(G.x0, yy); c.lineTo(G.x1, yy); }
+  c.stroke();
+  c.save(); c.beginPath(); c.rect(G.x0, y - 2, w, h + 4); c.clip();
+  if (L.limits) [COLORS.yellow, COLORS.magenta].forEach((col, i) => {
+    const q = L.limits[i]; if (q <= L.lo || q >= L.hi) return;
+    c.strokeStyle = rgba(col, .6); c.setLineDash([5, 4]); c.beginPath(); c.moveTo(G.x0, Y(q)); c.lineTo(G.x1, Y(q)); c.stroke(); c.setLineDash([]);
+  });
+  const line = new Path2D(), area = new Path2D();
+  let from = null;      // a gap in the data leaves a gap in the trace
+  const close = j => { area.lineTo(X(j), y + h); area.lineTo(X(from), y + h); area.closePath(); from = null; };
+  data.forEach((q, j) => {
+    if (q == null) { if (from != null) close(j - 1); return; }
+    if (from == null) { from = j; line.moveTo(X(j), Y(q)); area.moveTo(X(j), Y(q)); } else { line.lineTo(X(j), Y(q)); area.lineTo(X(j), Y(q)); }
+  });
+  if (from != null) close(data.length - 1);
+  const fill = c.createLinearGradient(0, y, 0, y + h); fill.addColorStop(0, rgba(color, .22)); fill.addColorStop(1, rgba(color, .02));
+  c.fillStyle = fill; c.fill(area);
+  c.lineJoin = 'round'; c.strokeStyle = color; c.lineWidth = 1.5; c.stroke(line);
+  const px = X(L.peak), py = Math.max(y + 7, Y(L.max));
+  if (px > G.x0 + 4 && px < G.x1 - 4) { c.fillStyle = COLORS.bright; c.beginPath(); c.moveTo(px, py - 2); c.lineTo(px - 3.5, py - 8); c.lineTo(px + 3.5, py - 8); c.fill(); }
+  c.restore();
+  // the scale, left of it
+  const label = q => L.rate ? short(q) : q.toFixed(L.tick);
+  c.font = numeral(12); c.textAlign = 'right'; c.textBaseline = 'middle'; c.fillStyle = COLORS.note;
+  c.fillText(label(L.hi), G.x0 - 5, y + 4); c.fillText(label(L.lo), G.x0 - 5, y + h - 4);
+  // the gauge, right of it: where that is in the whole range, with the limits marked
+  if (!G.gauge || !L.top) return;
+  const gy = q => y + h - Math.max(0, Math.min(1, q / L.top)) * h;
+  c.fillStyle = rgba(COLORS.line, .2); c.fillRect(G.gauge, y, 5, h);
+  if (now != null) { c.fillStyle = color; c.fillRect(G.gauge, gy(now), 5, y + h - gy(now)); }
+  if (L.limits) [COLORS.yellow, COLORS.magenta].forEach((col, i) => { c.fillStyle = col; c.fillRect(G.gauge - 2, gy(L.limits[i]), 9, 1); });
+}
+/* The traces slide from one sample to the next; with nothing animating they step instead (slide = 1). The small
+   panels move about 3 px a second, so every other frame will do for them. */
+let instBeat = 0;
+function drawInstruments(slide, only) {       // only: just that panel, for a glitch that moves at the full rate
+  const root = document.documentElement;
+  if (!built || chaseShown() || (root.dataset.corp && !root.classList.contains('alert'))) return;     // hidden behind a takeover or the car
+  if (slide == null) { slide = Math.min(1, (performance.now() - sampledAt) / CONFIG.pollMs); if (!only) instBeat++; } else instBeat = -1;
+  Object.values(INST).forEach((p, i) => {
+    if ((only && p.id !== only) || ev.frozen.has(p.id) || (i > 1 && instBeat >= 0 && (instBeat + i) % 2) || (p.id === 'p-gpu' && !$('hero').classList.contains('with-gpu'))) return;
+    if (p.laid !== laidFor(p, lastStats)) readout(p, lastStats);
+    if (p.v.fit() && p.id === 'p-cpu') paintHeat();
+    const c = p.v.ctx, G = p.G;
+    c.clearRect(0, 0, p.v.w, p.v.h);
+    if (dive && p.id === 'p-gpu') { drawDive(c, p, slide); return; }
+    for (const L of p.lanes) drawLane(c, L, G, slide);
+    drawAxis(c, G.x0, G.x1, G.axis);
+    if (p.draw) p.draw(c, p, slide);
+  });
+  if (instBeat < 0) instBeat = 0;
+}
+
+/* ---- CPU: a heatmap of every thread, listed by core with the threads of one core together */
+let threadRows = [], heatCv = null;
+function layCpu(p, d) {
+  const { map: M } = p.G, t = d.cpu.threads, n = d.cpu.cores && t % d.cpu.cores === 0 ? d.cpu.cores : t, smt = t / n;      // unequal cores: just in order
+  const gap = t > 24 ? 1 : 3, rh = (M.y1 - M.y0 - gap * (n - 1)) / t, every = Math.ceil(12 / (rh + gap / smt));
+  put(p, 'cap', 24, 40, 0, 'THREAD ACTIVITY');
+  threadRows = Array.from({ length: t }, (_, i) => {
+    const core = (i / smt) | 0, id = core + (i % smt) * n, y = M.y0 + i * rh + core * gap, named = i % every === 0;
+    if (named) put(p, 't', 24, y + rh / 2 - 6.5, 0, pad(id));
+    return { id, y, h: Math.max(1, rh - 1), now: named && put(p, 't now', M.x1 + 4, y + rh / 2 - 6.5, 30) };
+  });
+  paintHeat();
+}
+function showCpu(d) {
+  for (const r of threadRows) if (r.now) setText(r.now, (d.cpu.per[r.id] || 0).toFixed(0));
+  const top = d.procs.cpu[0];
+  setText('top-cpu', top ? `${top.name} ${top.pct.toFixed(1)}%` : '--');
+  setText('cpu-meta', `${d.cpu.model.replace(/^(AMD|Intel) | \d+-Core Processor/g, '')} // ${d.cpu.cores}C/${d.cpu.threads}T`);
+}
+/* colors on a log scale, so 1% and 5% look different and 100% still stands out */
+const heatLevel = pct => Math.log1p(Math.max(0, pct) * 1.2) / Math.log1p(120);
+let heatRamp = [], heatRampFor = '';
+function loadHeatRamp() {
+  const key = [COLORS.bg, COLORS.cyan, COLORS.yellow, COLORS.magenta].join();
+  if (key === heatRampFor) return;
+  heatRampFor = key;
+  const rgb = hex => { const n = parseInt(hex.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255]; };
+  const mix = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t), bg = rgb(COLORS.bg), cy = rgb(COLORS.cyan);
+  const stops = [[0, mix(bg, cy, .05)], [.3, mix(bg, cy, .28)], [.62, mix(bg, cy, .8)], [.82, rgb(COLORS.yellow)], [1, rgb(COLORS.magenta)]];
+  heatRamp = Array.from({ length: 101 }, (_, i) => {
+    const t = i / 100, s = Math.max(1, stops.findIndex(x => x[0] >= t)), [a, ca] = stops[s - 1], [b, cb] = stops[s];
+    return `rgb(${mix(ca, cb, (t - a) / (b - a)).map(Math.round).join()})`;
+  });
+}
+const heatColor = t => heatRamp[Math.min(100, Math.round(t * 100))];
+/* painted once per sample, then only slid along */
+function paintHeat() {
+  const p = INST['p-cpu'];
+  if (!p.G || !p.v.w || !threadRows.length) return;
+  loadHeatRamp();
+  const M = p.G.map, k = p.v.cv.width / p.v.w, step = (M.x1 - M.x0) / (SPAN - 1);
+  heatCv = heatCv || document.createElement('canvas');
+  heatCv.width = Math.ceil((M.x1 - M.x0 + step * 2) * k); heatCv.height = Math.ceil((M.y1 - M.y0) * k);
+  const c = heatCv.getContext('2d'); c.scale(k, k);
+  heatHist.forEach((per, j) => {
+    const x = (SPAN - (heatHist.length - 1 - j)) * step;
+    if (x < -step) return;
+    for (const r of threadRows) if (per[r.id] != null) { c.fillStyle = heatColor(heatLevel(per[r.id])); c.fillRect(x, r.y - M.y0, step - .6, r.h); }
+  });
+}
+function drawCpu(c, p, slide) {
+  const M = p.G.map, step = (M.x1 - M.x0) / (SPAN - 1), k = p.v.cv.width / p.v.w;
+  if (heatCv) { c.save(); c.beginPath(); c.rect(M.x0, M.y0, M.x1 - M.x0, M.y1 - M.y0); c.clip(); c.drawImage(heatCv, M.x0 - step * slide, M.y0, heatCv.width / k, heatCv.height / k); c.restore(); }
+  drawAxis(c, M.x0, M.x1, p.G.axis);
+  const x0 = M.x1 - 132;      // the color scale
+  for (let i = 0; i < 66; i++) { c.fillStyle = heatColor(i / 65); c.fillRect(x0 + i * 2, 45, 2.2, 5); }
+  c.font = numeral(12); c.textAlign = 'center'; c.fillStyle = COLORS.note;
+  for (const q of [1, 5, 25, 100]) { const x = x0 + heatLevel(q) * 132; c.fillRect(x - .5, 42, 1, 3); c.fillText(q, x, 40); }
+  c.textAlign = 'right'; c.fillText('% LOG', x0 - 6, 51);
+  c.fillStyle = rgba(COLORS.line, .35); c.fillRect(p.G.name - 14, 42, 1, 290);
+}
+
+/* ---- MEM: who holds it. The backend sends the five largest processes; those of one name are added up, and the
+   rest of what is in use is OTHER */
+let memRows = [], memParts = [];
+const MEM_SHADES = [1, .72, .52, .37];
+function layMem(p) {
+  const col = 243 + p.ex / 2;
+  memRows = Array.from({ length: 6 }, (_, i) => { const x = 24 + i % 2 * col, y = 149 + p.ey + ((i / 2) | 0) * 18; return [put(p, 'r cut', x + 16, y, 128 + p.ex / 4), put(p, 'r right', x + 150, y, 80 + p.ex / 2)]; });
+}
+function showMem(d) {
+  const by = new Map();
+  for (const r of d.procs.mem) by.set(r.name, (by.get(r.name) || 0) + r.rss);
+  const top = [...by].sort((a, b) => b[1] - a[1]).slice(0, 4), held = top.reduce((a, t) => a + t[1], 0);
+  memParts = [...top, ['OTHER', Math.max(0, d.mem.used - held)]].map(([name, size], i) => ({ name, size, share: size / d.mem.total, shade: MEM_SHADES[i], other: i === top.length }));
+  setText('mem-meta', `${gib(d.mem.total)} GiB`);
+  const rows = [...memParts.map(q => [q.name, fmtSize(q.size)]), ['SWAP', d.mem.swap_total ? `${gib(d.mem.swap_used)} / ${gib(d.mem.swap_total)} G` : 'NONE']];
+  memRows.forEach(([a, b], i) => { const r = rows[i] || ['', '']; setText(a, r[0]); setText(b, r[1]); b.style.color = i === rows.length - 1 && levelColor(d.mem.swap_pct, CONFIG.warn.swap) || ''; });
+}
+function drawMem(c, p) {
+  const W = 473 + p.ex, y = 130 + p.ey, col = 243 + p.ex / 2, end = 24 + W;
+  let x = 24;
+  c.fillStyle = rgba(COLORS.line, .16); c.fillRect(x, y, W, 9);
+  memParts.forEach((q, i) => {
+    const w = Math.min(end - x, q.share * W);      // shared pages count in every process, so the sum can overshoot
+    c.fillStyle = q.other ? rgba(COLORS.line, .75) : rgba(COLORS.cyan, q.shade);
+    c.fillRect(x, y, Math.max(0, w - 1), 9); x += w;
+    c.fillRect(24 + i % 2 * col, 152 + p.ey + ((i / 2) | 0) * 18, 9, 9);
+  });
+  [COLORS.yellow, COLORS.magenta].forEach((k, i) => { c.fillStyle = k; c.fillRect(24 + W * CONFIG.warn.mem[i] / 100, y - 3, 1, 15); });
+}
+
+/* ---- DATA: a row per volume, two lines each while they fit */
+let volRows = [], nasLine = null;
+function layData(p, d) {
+  const x = 414 + p.ex / 2, W = 345 + p.ex / 2, h = Math.min(41 + p.ey / 4, (164 + p.ey) / Math.max(1, d.disks.length)), two = h > 34;
+  nasLine = put(p, 'r', 24, 187 + p.ey);
+  volRows = d.disks.map((_, i) => {
+    const y = 41 + i * h;
+    return { x, W, y: y + (two ? 33 : Math.min(16, h - 2)), name: put(p, 'r cut hot', x, y, 150), pct: put(p, 'r right hot', x + W - 110, y, 110),
+      size: two ? put(p, 's', x, y + 17) : put(p, 's right', x + 150, y + 1, 130), dev: two ? put(p, 's right', x + W - 159, y + 17, 159) : null };
+  });
+}
+function showData(d) {
+  d.disks.forEach((x, i) => {
+    const v = volRows[i];
+    v.full = x.ok ? x.pct : null;
+    setText(v.name, x.mount === '/' ? 'ROOT' : x.net ? 'NAS' : x.mount.split('/').pop().toUpperCase());
+    setText(v.pct, !x.ok ? 'LINK DOWN' : x.pct != null ? x.pct.toFixed(1) + '%' : '--'); v.pct.style.color = x.ok ? levelColor(x.pct, CONFIG.warn.disk) || '' : COLORS.magenta;
+    setText(v.size, x.total ? `${fmtSize(x.used)} / ${fmtSize(x.total)}` : '');
+    if (v.dev) setText(v.dev, (x.net ? x.fs : `${x.device.replace('/dev/', '')}  ${x.fs}`).toUpperCase());
+  });
+  setText('data-meta', `${d.disks.length} VOLUME${d.disks.length === 1 ? '' : 'S'} // ${fmtSize(d.disks.reduce((a, x) => a + (x.total - x.used || 0), 0))} FREE`);
+  const nas = d.disks.find(x => x.rd !== undefined);
+  setText(nasLine, nas ? `NAS   ▼ ${fmtRate(nas.rd)}   ▲ ${fmtRate(nas.wr)}` : '');
+}
+function drawData(c, p) {
+  c.fillStyle = rgba(COLORS.line, .35); c.fillRect(396 + p.ex / 2, 42, 1, 158 + p.ey);
+  for (const v of volRows) {
+    c.fillStyle = rgba(COLORS.line, .2); c.fillRect(v.x, v.y, v.W, 3);
+    if (v.full != null) { c.fillStyle = levelColor(v.full, CONFIG.warn.disk) || COLORS.cyan; c.fillRect(v.x, v.y, v.W * v.full / 100, 3); }
+    [COLORS.yellow, COLORS.magenta].forEach((k, i) => { c.fillStyle = k; c.fillRect(v.x + v.W * CONFIG.warn.disk[i] / 100, v.y - 2, 1, 7); });
+  }
+}
+
+/* ---- NET */
+let netIp = null, netTotal = null;
+function layNet(p) { netIp = put(p, 'r', 24, 187 + p.ey); netTotal = put(p, 'r right', 190, 187 + p.ey, 307 + p.ex); }
+function showNet(d) {
+  setText('net-meta', (d.net.iface || '--').toUpperCase());
+  setText(netIp, d.net.ip || 'NO LINK'); netIp.style.color = d.net.ip ? '' : COLORS.magenta;
+  setText(netTotal, `SESSION   ▼ ${fmtSize(d.net.total_down)}   ▲ ${fmtSize(d.net.total_up)}`);
 }
 
 /* ============================================================
@@ -949,7 +1085,6 @@ const rain = {
 /* ============================================================
    Animation loop (capped at CONFIG.fps, paused when locked/hidden)
    ============================================================ */
-let graphs = [];
 let animTimer = null, locked = false;
 
 /* Deferred jobs, keyed so a newer job replaces one still waiting. While the rain runs they
@@ -980,14 +1115,14 @@ function animTick() {
   if (chaseShown()) world.frame();   // the chase's world takes the rain's place
   else {
     if (CONFIG.rain) rain.frame();
-    if (feedBeat++ % 2) drawFeeds(now);     // every other frame is plenty
+    if (feedBeat++ % 2) { drawFeeds(now); if (dive) drawInstruments(null, 'p-gpu'); }
+    else drawInstruments();     // every other frame is plenty, so they take turns
   }
-  if (CONFIG.smooth) for (const g of graphs) g.draw(now);
   animTimer = setTimeout(animTick, 1000 / CONFIG.fps);
 }
 function setAnimating(on) {
   if (on) resumeBlinkers();
-  if (!CONFIG.rain && !CONFIG.smooth && !chaseShown()) on = false;   // nothing animates; graphs and feeds redraw on data
+  if (!CONFIG.rain && !chaseShown()) on = false;   // nothing animates; instruments and feeds redraw on data
   if (on && !animTimer) { clearTimeout(jobTimer); jobTimer = null; animTick(); }
   else if (!on && animTimer) { clearTimeout(animTimer); animTimer = null; armJobs(); }
 }
@@ -1064,54 +1199,15 @@ function tick() {
    ============================================================ */
 let built = false, lastStats = null;
 function build(d) {
-  const cores = $('cores');
-  cores.innerHTML = d.cpu.per.map((_, i) =>
-    `<div class="core"><label>C${pad(i)}</label><div class="bar"><s></s><i></i></div><b>0%</b></div>`).join('');
-  if (d.gpu) {
-    $('hero').classList.add('with-gpu');
-    graphs.push(new Graph('g-gpu', [{ color: 'magenta' }], { max: 100, bars: true }));
-  }
+  if (d.gpu) $('hero').classList.add('with-gpu');
   built = true;
 }
 
-function renderDisks(disks) {
-  const box = $('disks');
-  const sig = disks.map(x => x.mount).join('|');
-  if (box.dataset.sig !== sig) {
-    box.dataset.sig = sig;
-    box.innerHTML = disks.map(x => `
-      <div class="disk"><div class="kv"><label>${x.mount === '/' ? 'ROOT' : x.net ? 'NAS' : 'DISK'}</label>
-        <span class="sub"></span><em></em></div>
-        <div class="kv" style="font-size:24px"><span class="used"></span><span class="io" style="flex:none"></span></div>
-        <div class="bar thin"><s></s></div></div>`).join('');
-  }
-  [...box.children].forEach((el, i) => {
-    const x = disks[i];
-    el.classList.toggle('down', !x.ok);
-    setText(el.querySelector('.sub'), x.net ? x.device : x.device.replace('/dev/', '') + ' // ' + x.fs.toUpperCase());
-    setText(el.querySelector('em'), x.ok && x.pct != null ? x.pct.toFixed(1) + '%' : 'LINK DOWN');
-    setText(el.querySelector('.used'), x.total ? `${fmtSize(x.used)} / ${fmtSize(x.total)}` : '--');
-    setText(el.querySelector('.io'), x.rd !== undefined ? `▼ ${fmtRate(x.rd)}  ▲ ${fmtRate(x.wr)}` : '');
-    setBar(el.querySelector('.bar'), x.pct, x.pct >= 90 ? COLORS.magenta : undefined);
-    mark(el.querySelector('em'), x.ok ? x.pct : null, CONFIG.warn.disk);
-  });
-}
-
-/* The busiest process and the largest, in the panels they belong to. Memory is summed per name, as
-   far as the backend's top five go. */
-function renderTop(procs) {
-  const c = procs.cpu[0], by = new Map();
-  for (const r of procs.mem) by.set(r.name, (by.get(r.name) || 0) + r.rss);
-  const [name, size] = [...by].sort((a, b) => b[1] - a[1])[0] || ['--', null];
-  if (!ev.frozen.has('p-cpu')) setText('top-cpu', c ? `${c.name} ${c.pct.toFixed(1)}%` : '--');
-  if (!ev.frozen.has('p-mem')) { setText('top-mem', name); setText('top-mem-size', fmtSize(size)); }
-}
-
-/* quiet panels rest, busy ones light up; smoothed so a brief spike doesn't flip them */
+/* busy panels light up; smoothed so a brief spike doesn't flip them */
 const activity = {};
 function wake(id, v) {
-  const [lo, hi] = CONFIG.wake[id], a = activity[id] = activity[id] == null ? v : activity[id] + (v - activity[id]) * .45;
-  $(id).classList.toggle('quiet', a < lo); $(id).classList.toggle('busy', a >= hi);
+  const a = activity[id] = activity[id] == null ? v : activity[id] + (v - activity[id]) * .45;
+  $(id).classList.toggle('busy', a >= CONFIG.wake[id]);
 }
 function setMood(d) {
   const g = d.gpu || {}, [cool, hot] = CONFIG.rainHeat;
@@ -1167,7 +1263,7 @@ function updateAlert(d) {
   const root = document.documentElement;
   if (root.classList.contains('alert') !== s.on) {
     root.classList.toggle('alert', s.on);
-    loadColors();   // graphs and rain pick the new palette up on their next draw
+    loadColors();   // canvases pick the new palette up on their next draw
   }
   const crit = new Set(s.on ? probs.map(p => p[0]) : []);
   for (const el of document.querySelectorAll('.panel[id]')) el.classList.toggle('crit', crit.has(el.id));
@@ -1223,6 +1319,7 @@ const ev = {
   hold: null,                            // kind whose due time is a local ?event= preview, not the shared one
   cleanup: [],                           // undo steps registered by a running event, run by endEvent()
   frozen: new Set(),                     // panel ids whose stats updates are paused by a minor event
+  recent: [],                            // the last few minor events, which don't come round again yet
 };
 const rnd = (a, b) => a + Math.random() * (b - a);
 const hexBytes = n => Array.from({ length: n }, () => ((Math.random() * 256) | 0).toString(16).toUpperCase().padStart(2, '0'));
@@ -1310,7 +1407,10 @@ function eventTick() {      // called from tick(), twice a second
   if (kind === 'corp') return runEvent('corp', 'takeover');
   if (kind === 'getaway') return runEvent('getaway', 'breakout');
   const pool = kind === 'major' ? EVENTS : MINOR, want = CONFIG.events.preview;
-  runEvent(kind, pool[want] ? want : pick(Object.keys(pool).filter(n => n !== ev.last)));
+  const can = n => n !== ev.last && !ev.recent.includes(n) && (!NEEDS[n] || NEEDS[n]());
+  const name = pool[want] ? want : pick(Object.keys(pool).filter(can));
+  if (kind === 'minor') ev.recent = [...ev.recent, name].slice(-5);
+  runEvent(kind, name);
 }
 
 async function runEvent(kind, name) {
@@ -1591,7 +1691,7 @@ function applyCorp(name) {
   buildDesk(c);
   setText('f-corp', c ? c.prompt : '');
   cache.delete('date');   // the next tick() shows the corp's time
-  loadColors();           // graphs and rain pick the new palette up on their next draw
+  loadColors();           // canvases pick the new palette up on their next draw
 }
 
 /* the corp's workstation, shown in place of the monitors */
@@ -3422,10 +3522,9 @@ function fmtUptime(sec) {
   return (d ? d + 'd ' : '') + pad(h) + ':' + pad(m);
 }
 
-/* Each item (a readout group, a core bar, a graph) applies a new sample on its own
-   schedule: a fixed random delay picked at load, plus jitter for readouts, and some only
-   take every 2nd or 3rd sample. So the screen ripples instead of changing in lock step.
-   Graphs get no jitter, so each scrolls at a steady 1 Hz, just out of phase. */
+/* Each item (a panel's readings, the footer) applies a new sample on its own schedule: a
+   fixed random delay picked at load, plus jitter, and some only take every 2nd sample. So
+   the screen ripples instead of changing in lock step. */
 const items = new Map();
 function stagger(key, fn, { every = 1, jitter = 180 } = {}) {
   let it = items.get(key);
@@ -3440,7 +3539,7 @@ function render(d, staggered = false) {
   // a panel with a problem updates at once, so it never contradicts the alert banner
   const at = (key, fn, o = {}) => {
     if (ev.frozen.has(o.panel)) return;     // a minor event owns this panel for now
-    if (staggered && !hot.has(o.panel)) return stagger(key, fn, o);
+    if (staggered && !hot.has(o.panel)) return stagger(key, () => { if (!ev.frozen.has(o.panel)) fn(); }, o);     // one can start while this waits
     jobs.delete(key); fn();
   };
   lastStats = d;
@@ -3452,76 +3551,10 @@ function render(d, staggered = false) {
   setText('f-user', d.user);
   at('media', () => renderMedia(d.media));
 
-  // CPU
-  at('cpu', () => {
-    setText('cpu-meta', `${d.cpu.model.replace(/^(AMD|Intel) | \d+-Core Processor/g, '')} // ${d.cpu.cores}C/${d.cpu.threads}T`);
-    setText('cpu-total', d.cpu.total.toFixed(1)); mark('cpu-total', d.cpu.total, CONFIG.warn.cpu);
-    setText('cpu-freq', d.cpu.freq != null ? d.cpu.freq.toFixed(2) : '--');
-  }, { panel: 'p-cpu' });
-  at('cpu-temp', () => { setText('cpu-temp', d.cpu.temp != null ? d.cpu.temp.toFixed(0) : '--'); mark('cpu-temp', d.cpu.temp, CONFIG.warn.cpuTemp); }, { every: 2, panel: 'p-cpu' });
-  at('cpu-load', () => setText('cpu-load', d.cpu.load.map(x => x.toFixed(2)).join(' ')), { every: 3, panel: 'p-cpu' });
-  [...$('cores').children].forEach((el, i) => at('core' + i, () => {
-    const p = d.cpu.per[i] || 0, c = loadColor(p);
-    el.style.setProperty('--bc', c);
-    setText(el.querySelector('b'), p.toFixed(0) + '%');
-    setMeter(el.querySelector('.bar'), p);
-  }, { jitter: 300, panel: 'p-cpu' }));
-
-  // MEM
-  at('mem', () => {
-    setText('mem-used', gib(d.mem.used));
-    setText('mem-total', gib(d.mem.total));
-    setText('mem-pct', d.mem.pct.toFixed(0) + '%'); mark('mem-pct', d.mem.pct, CONFIG.warn.mem);
-    setBar('mem-bar', d.mem.pct);
-  }, { panel: 'p-mem' });
-  at('swap', () => {
-    setText('swap', `${gib(d.mem.swap_used)} / ${gib(d.mem.swap_total)} GiB`);
-    setText('swap-pct', d.mem.swap_pct.toFixed(0) + '%'); mark('swap-pct', d.mem.swap_pct, CONFIG.warn.swap);
-    setBar('swap-bar', d.mem.swap_pct);
-  }, { every: 2, panel: 'p-mem' });
-
-  // DATA
-  at('disks', () => renderDisks(d.disks), { every: 2, panel: 'p-data' });
-  at('io', () => {
-    setText('io-r', fmtRate(d.io.read));
-    setText('io-w', fmtRate(d.io.write));
-  }, { panel: 'p-data' });
-
-  // NET
-  at('net-if', () => {
-    setText('net-ip', d.net.ip || 'NO LINK');
-    setText('net-if', d.net.iface || '--');
-  }, { every: 3, panel: 'p-net' });
-  at('net-down', () => { const [v, u] = rateParts(d.net.down); setText('net-down', v); setText('net-down-u', u); }, { panel: 'p-net' });
-  at('net-up', () => { const [v, u] = rateParts(d.net.up); setText('net-up', v); setText('net-up-u', u); }, { panel: 'p-net' });
-  at('net-total', () => {
-    setText('net-tdown', fmtSize(d.net.total_down));
-    setText('net-tup', fmtSize(d.net.total_up));
-  }, { every: 2, panel: 'p-net' });
-
-  // GPU
-  if (d.gpu) {
-    const g = d.gpu;
-    at('gpu', () => {
-      setText('gpu-name', g.name.replace(/^NVIDIA\s+(GeForce\s+)?/i, ''));
-      setText('gpu-util', g.util != null ? g.util : '--'); mark('gpu-util', g.util, CONFIG.warn.gpu);
-      setText('gpu-temp', g.temp != null ? g.temp : '--'); mark('gpu-temp', g.temp, CONFIG.warn.gpuTemp);
-    }, { panel: 'p-gpu' });
-    at('gpu-mem', () => {
-      const mp = g.mem_total ? g.mem_used / g.mem_total * 100 : 0;
-      setText('gpu-mem', `${gib(g.mem_used || 0)} / ${gib(g.mem_total || 0)} GiB`);
-      setText('gpu-mem-pct', mp.toFixed(0) + '%'); mark('gpu-mem-pct', mp, CONFIG.warn.vram);
-      setBar('gpu-bar', mp);
-    }, { every: 2, panel: 'p-gpu' });
-    at('gpu-pwr', () => {
-      setText('gpu-pwr', g.power != null ? `${g.power.toFixed(0)} / ${g.power_limit ? g.power_limit.toFixed(0) : '--'} W` : '-- W');
-      setBar('pwr-bar', g.power_limit ? g.power / g.power_limit * 100 : 0);
-      setText('gpu-fan', g.fan != null ? g.fan + '%' : '--');
-    }, { panel: 'p-gpu' });
-  }
-
-  at('top', () => renderTop(d.procs), { every: 2 });
-  if (!animTimer) drawFeeds(performance.now());     // with the rain off, they step along with the stats
+  // the instruments: the sample is recorded now, the readings follow panel by panel
+  if (d.ts !== sampledTs) { addSample(d); measure(); }
+  for (const p of Object.values(INST)) at(p.id, () => readout(p, d), { panel: p.id });
+  if (!animTimer) { drawInstruments(1); drawFeeds(performance.now()); }     // with the rain off, they step along with the stats
 
   // footer
   at('footer', () => {
@@ -3532,14 +3565,6 @@ function render(d, staggered = false) {
     ie.style.color = integ >= 90 ? COLORS.cyan : integ >= 75 ? COLORS.yellow : COLORS.magenta;
   }, { every: 2 });
   if (!ev.override.ice) setIce(d.ice ? 'ONLINE' : 'OFFLINE');
-
-  // graphs: samples are recorded now, so none is lost; each scrolls in at its own moment
-  gCpu.push([d.cpu.total]);
-  gMem.push([d.mem.pct]);
-  gIo.push([d.io.read, d.io.write]);
-  gNet.push([d.net.down, d.net.up]);
-  if (d.gpu && graphs[4]) graphs[4].push([d.gpu.util || 0]);
-  if (!CONFIG.smooth) graphs.forEach((g, i) => at('graph' + i, () => g.show(), { jitter: 0, panel: g.box.closest('.panel').id }));
 }
 
 function setLink(ok, stale = false) {
@@ -3552,17 +3577,6 @@ function setLink(ok, stale = false) {
    Feeds: the weather and the tech news, fetched by the backend now
    and then. Their panels are drawn with the rain, at half its rate.
    ============================================================ */
-const view = id => {
-  const el = $(id), cv = el.querySelector('.pv');
-  const v = { el, cv, ctx: cv.getContext('2d'), w: 0, h: 0 };
-  v.fit = () => {     // sized to the screen, drawn in the panel's own units; true when it was resized
-    const r = el.getBoundingClientRect(), dpr = devicePixelRatio || 1, W = Math.round(r.width * dpr), H = Math.round(r.height * dpr);
-    if (!W || (cv.width === W && cv.height === H && v.w === el.offsetWidth && v.h === el.offsetHeight)) return false;
-    cv.width = W; cv.height = H; v.w = el.offsetWidth; v.h = el.offsetHeight; v.ctx.setTransform(W / v.w, 0, 0, H / v.h, 0, 0);
-    return true;
-  };
-  return v;
-};
 const vWx = view('p-weather'), vNews = view('p-news');
 const esc = t => String(t).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 const age = ts => { const m = Math.max(1, Math.round((Date.now() / 1000 - ts) / 60)); return m < 60 ? m + 'm' : m < 2880 ? Math.round(m / 60) + 'h' : Math.round(m / 1440) + 'd'; };
@@ -3575,6 +3589,7 @@ const WMO = [[0, 'clear', 'CLEAR'], [1, 'clear', 'MOSTLY CLEAR'], [2, 'cloud', '
   [71, 'snow', 'LIGHT SNOW'], [73, 'snow', 'SNOW'], [75, 'snow', 'HEAVY SNOW'], [77, 'snow', 'SNOW GRAINS'], [80, 'rain', 'SHOWERS'],
   [85, 'snow', 'SNOW SHOWERS'], [95, 'storm', 'THUNDERSTORM'], [96, 'storm', 'HAILSTORM']];
 const feed = { weather: null, news: [], at: null, fresh: false };
+let wxReal = null, wxFake = null;      // the forecast, and what a glitch shows instead
 let wx = null, wxHtml = null, feedBeat = 0, lastFeedDraw = 0;
 async function pollFeeds() {
   let next = CONFIG.feedPollMs;
@@ -3591,8 +3606,9 @@ function takeFeeds(f) {
   feed.weather = f.weather; feed.note = f.note;
   if (f.weather) {
     const [, kind, text] = WMO.filter(x => x[0] <= f.weather.code).pop();
-    wx = { ...f.weather, kind, text, mph: f.weather.wind * (f.weather.units === 'metric' ? .62 : 1) };
-  } else wx = null;
+    wxReal = { ...f.weather, kind, text, mph: f.weather.wind * (f.weather.units === 'metric' ? .62 : 1) };
+  } else wxReal = null;
+  wx = wxFake || wxReal;
   showFeeds();
 }
 /* the parts that are plain text; the values sit in elements of their own, so a data corruption glitch can reach them */
@@ -3600,7 +3616,7 @@ function showFeeds() {
   if (!ev.frozen.has('p-weather')) {
     const r = v => v == null ? '--' : Math.round(v), metric = wx && wx.units === 'metric';
     const row = (label, v) => `<br><label>${label}</label><span>${v}</span>`;
-    const html = wx ? `<b>${r(wx.temp)}</b><u>°${metric ? 'C' : 'F'}</u><em>${wx.text}</em>${row('FEELS', r(wx.feels) + '°')}${row('WIND', r(wx.wind) + (metric ? ' km/h' : ' mph'))}${row('HUMID', r(wx.hum) + '%')}${row('HI / LO', `${r(wx.hi)}° / ${r(wx.lo)}°`)}`
+    const html = wx ? `<b>${r(wx.temp)}</b><u>°${metric ? 'C' : 'F'}</u><em${wx.ink ? ` style="color:${wx.ink}"` : ''}>${wx.text}</em>${row('FEELS', r(wx.feels) + '°')}${row('WIND', r(wx.wind) + (metric ? ' km/h' : ' mph'))}${row('HUMID', r(wx.hum) + '%')}${row('HI / LO', `${r(wx.hi)}° / ${r(wx.lo)}°`)}`
       : `<em class="note">${esc(feed.note || 'WAITING FOR THE BACKEND')}</em>${feed.note === 'NO TOWN SET' || feed.note === 'TOWN NOT FOUND' || feed.note === 'CONFIG UNREADABLE' ? '<br><span>set "town" in ~/.config/cyberhud/config.json</span>' : ''}`;
     if (html !== wxHtml) { wxHtml = html; $('wx').innerHTML = html; }
     setText('wx-meta', !wx ? '' : isStale(wx.at) ? `${wx.place.toUpperCase()} // ${age(wx.at)} OLD` : `${wx.place.toUpperCase()} // NEXT 10 H`);
@@ -3608,14 +3624,13 @@ function showFeeds() {
   }
   if (!ev.frozen.has('p-news')) {
     setText('news-meta', !feed.news.length ? '' : isStale(feed.at) ? `OFFLINE // ${age(feed.at)} OLD` : `${pad(story + 1)} OF ${feed.news.length}`);
-    $('p-news').classList.toggle('quiet', !feed.news.length);
   }
 }
 function drawFeeds(now) {
   const dt = Math.min(1.1, (now - lastFeedDraw) / 1000); lastFeedDraw = now;
   const root = document.documentElement;
   if (!built || chaseShown() || (root.dataset.corp && !root.classList.contains('alert'))) return;     // hidden behind a takeover or the car
-  if (!ev.frozen.has('p-weather')) drawWeather(dt);
+  if (!ev.frozen.has('p-weather')) { drawWeather(dt); if (wxFake && wxFake.tear) tearCanvas(vWx, wxFake.tear); }
   if (!ev.frozen.has('p-news')) drawNews(dt);
 }
 
@@ -3627,16 +3642,16 @@ function drawWeather(dt) {
   const { ctx, w, h } = vWx, X = 24, Y = 44, W = 170, H = 144;
   ctx.clearRect(0, 0, w, h);
   if (!wx) return;
-  const k = wx.kind, now = Date.now() / 1000, night = !wx.sun.some(([up, down]) => now >= up && now < down);
+  const ink = wx.ink || COLORS.cyan, k = wx.kind, now = Date.now() / 1000, night = !wx.sun.some(([up, down]) => now >= up && now < down);
   ctx.save(); ctx.beginPath(); ctx.rect(X, Y, W, H); ctx.clip();      // a window on the sky outside
   bolt = k === 'storm' && Math.random() < dt * .16 ? 1 : bolt * .55;
-  ctx.fillStyle = rgba(COLORS.cyan, .05 + bolt * .3); ctx.fillRect(X, Y, W, H);
+  ctx.fillStyle = rgba(ink, (wx.ink ? .13 : .05) + bolt * .3); ctx.fillRect(X, Y, W, H);
   if (k === 'clear' || k === 'cloud') {
     const sx = X + (k === 'clear' ? 85 : 112), sy = Y + (k === 'clear' ? 68 : 48), r = k === 'clear' ? 42 : 30;
     if (night) {
       for (let i = 0; i < 22; i++) { ctx.fillStyle = rgba(COLORS.bright, .25 + .35 * Math.abs(Math.sin(drift * .6 + i * 1.7))); ctx.fillRect(X + i * 61 % W, Y + i * 37 % H, 2, 2); }
       ctx.save(); ctx.beginPath(); ctx.rect(X, Y, W, H); ctx.arc(sx + r * .5, sy - r * .25, r * .9, 0, TAU); ctx.clip('evenodd');
-      ctx.fillStyle = COLORS.bright; ctx.beginPath(); ctx.arc(sx, sy, r, 0, TAU); ctx.fill(); ctx.restore();
+      ctx.fillStyle = wx.ink || COLORS.bright; ctx.beginPath(); ctx.arc(sx, sy, r, 0, TAU); ctx.fill(); ctx.restore();
     } else {
       const g = ctx.createLinearGradient(0, sy - r, 0, sy + r); g.addColorStop(0, COLORS.yellow); g.addColorStop(1, COLORS.magenta);
       ctx.fillStyle = g;      // the sun, cut into bars that sink through it
@@ -3645,7 +3660,7 @@ function drawWeather(dt) {
   }
   if (k === 'rain' || k === 'storm' || k === 'snow') {
     const snow = k === 'snow', lean = Math.min(1.2, wx.mph / (snow ? 30 : 60));
-    ctx.strokeStyle = rgba(COLORS.cyan, .75); ctx.fillStyle = COLORS.bright; ctx.lineWidth = 1.5; ctx.beginPath();
+    ctx.strokeStyle = rgba(ink, .75); ctx.fillStyle = wx.ink || COLORS.bright; ctx.lineWidth = 1.5; ctx.beginPath();
     for (const d of drops) {
       d.y += d.v * dt * (snow ? .28 : 1.9); if (d.y > 1) { d.y -= 1; d.x = Math.random(); }
       const y = Y + 46 + d.y * (H - 46), x = X + (d.x * W * 1.4 + d.y * H * lean + (snow ? Math.sin(d.y * 9 + d.v * 20) * 5 : 0)) % (W * 1.2) - 8;
@@ -3666,15 +3681,19 @@ function drawWeather(dt) {
   // the hours ahead: bars for the chance of rain or snow, a line for the temperature
   const hours = wx.hours.filter(x => x[0] > now - 3600).slice(0, 10), x0 = 486, step = (w - 24 - x0) / 10, base = 164;
   if (hours.length > 1) {
-    const ts = hours.map(x => x[1]), lo = Math.min(...ts), hi = Math.max(...ts);
-    const px = i => x0 + (i + .5) * step, ty = t => base - 14 - (t - lo) / Math.max(4, hi - lo) * 62;     // a flat forecast stays flat
-    ctx.textAlign = 'center'; ctx.font = "20px 'VT323', monospace";
+    const ts = hours.map(x => x[1]), lo = Math.min(...ts), hi = Math.max(...ts);      // the line stays clear of the legend
+    const px = i => x0 + (i + .5) * step, ty = t => base - 14 - (t - lo) / Math.max(4, hi - lo) * 64;     // a flat forecast stays flat
+    ctx.font = numeral(12); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'right';
+    let lx = w - 24;
+    for (const [text, color] of [[wx.units === 'metric' ? 'TEMP °C' : 'TEMP °F', COLORS.bright], ['RAIN OR SNOW %', rgba(COLORS.cyan, .65)]]) { ctx.fillStyle = COLORS.note; ctx.fillText(text, lx, 52); lx -= ctx.measureText(text).width + 14; ctx.fillStyle = color; ctx.fillRect(lx, 45, 9, 5); lx -= 16; }
+    ctx.textAlign = 'center';
     hours.forEach(([t, , p], i) => {
-      for (let y = 0; y < 10; y++) { ctx.fillStyle = y < Math.round((p || 0) / 10) ? rgba(COLORS.cyan, .65) : rgba(COLORS.dim, .13); ctx.fillRect(x0 + i * step + 3, base - 7 - y * 9, step - 6, 6); }
-      ctx.fillStyle = COLORS.dim; ctx.fillText(pad(new Date(t * 1000).getHours()), px(i), base + 20);
+      for (let y = 0; y < 10; y++) { ctx.fillStyle = y < Math.round((p || 0) / 10) ? rgba(COLORS.cyan, .5) : rgba(COLORS.line, .13); ctx.fillRect(x0 + i * step + 2, base - 5 - y * 9, step - 4, 4); }
+      ctx.font = numeral(13); ctx.fillStyle = COLORS.note; ctx.fillText(pad(new Date(t * 1000).getHours()), px(i), base + 20);
     });
-    ctx.strokeStyle = COLORS.yellow; ctx.lineWidth = 2.5; ctx.beginPath(); ts.forEach((t, i) => ctx.lineTo(px(i), ty(t))); ctx.stroke();
-    ts.forEach((t, i) => { if (i % 3) return; ctx.fillStyle = COLORS.yellow; ctx.fillRect(px(i) - 3, ty(t) - 3, 6, 6); ctx.fillStyle = COLORS.bright; ctx.fillText(Math.round(t) + '°', px(i), ty(t) - 9); });
+    ctx.strokeStyle = COLORS.bright; ctx.lineWidth = 1.5; ctx.beginPath(); ts.forEach((t, i) => ctx.lineTo(px(i), ty(t))); ctx.stroke();
+    ctx.font = numeral(15);
+    ts.forEach((t, i) => { if (i % 3) return; ctx.fillStyle = COLORS.bright; ctx.fillRect(px(i) - 2, ty(t) - 2, 4, 4); ctx.fillText(Math.round(t) + '°', px(i), ty(t) - 9); });
   }
   drift += dt;
 }
@@ -3689,7 +3708,7 @@ function nextStory() {
   srcEl.children[0].textContent = src; srcEl.children[1].textContent = age(ts) + ' AGO';
   $('queue').innerHTML = [1, 2, 3, 4, 5].slice(0, list.length - 1).map(i => list[(story + i) % list.length])
     .map(([, t, at]) => `<div><span>${esc(t)}</span><em>${age(at)}</em></div>`).join('');
-  headEl.style.fontSize = title.length > 95 ? '25px' : '';
+  headEl.classList.toggle('long', title.length > 85);
   told = 0; shown = -1;
   showFeeds();
 }
@@ -3708,14 +3727,13 @@ function drawNews(dt) {
     shown = n;
     if (n === text.length) headEl.textContent = text;
     else {      // the words keep their place while they decode, so nothing jumps
-      const tail = Array.from(text.slice(n, n + 7), c => c === ' ' ? ' ' : pick([...'#%&$*+=?/<>'])).join('');
-      headEl.innerHTML = `${esc(text.slice(0, n))}<s>${esc(tail)}</s><span style="opacity:0">${esc(text.slice(n + 7))}</span>`;
+      const tail = Array.from(text.slice(n, n + 7), c => c === ' ' ? ' ' : `<i data-g="${pick([...'#%$*+=?/'])}">${esc(c)}</i>`).join('');
+      headEl.innerHTML = `${esc(text.slice(0, n))}${tail}<span style="opacity:0">${esc(text.slice(n + 7))}</span>`;
     }
   }
-  const N = 56, lit = Math.ceil((1 - told / hold) * N), step = 452 / N;     // how long until the next one
-  for (let i = 0; i < N; i++) { ctx.fillStyle = i < lit ? rgba(COLORS.magenta, .85) : rgba(COLORS.dim, .16); ctx.fillRect(24 + i * step, h - 24, step - 3, 6); }
-  ctx.fillStyle = rgba(COLORS.magenta, .4); ctx.fillRect(490, 46, 1, h - 68);
-  ctx.fillStyle = COLORS.magenta; ctx.fillRect(489, 46 + (h - 92) * Math.min(1, told / hold), 3, 24);
+  ctx.fillStyle = rgba(COLORS.line, .2); ctx.fillRect(24, h - 20, 452, 2);     // how long until the next one
+  ctx.fillStyle = COLORS.cyan; ctx.fillRect(24, h - 20, 452 * Math.max(0, 1 - told / hold), 2);
+  ctx.fillStyle = rgba(COLORS.line, .35); ctx.fillRect(490, 46, 1, h - 68);
 }
 
 /* ============================================================
@@ -3821,8 +3839,8 @@ async function poll() {
     const wasLocked = locked;
     locked = !!d.locked || covers(d.fullscreen);   // the wallpaper can't be seen either way: stop drawing
     if (locked) next = CONFIG.lockedPollMs;
-    else if (stale && built) { /* the same old sample again: leave the panels and graphs as they are */ }
-    else if (wasLocked) { render(d); await prefill(); }   // graphs missed the pause: reload their history
+    else if (stale && built) { /* the same old sample again: leave the panels as they are */ }
+    else if (wasLocked) { render(d); await prefill(); }   // the traces missed the pause: reload their history
     else render(d, true);   // panels apply it on their own schedules
   } catch (e) {
     setLink(false);
@@ -3832,21 +3850,20 @@ async function poll() {
   if (!document.hidden) pollTimer = setTimeout(poll, next);
 }
 
+/* fill the traces with what the backend remembers: the same samples as the stats, without the parts no trace needs */
 async function prefill() {
-  if (CONFIG.mock) { for (let i = 0; i < CONFIG.graphPoints; i++) render(mock.next()); return; }
-  try {
-    const h = await fetchJson('/api/history');
-    for (const g of graphs) g.clear();
-    for (const [cpu, mem, rd, wr, dn, up, gpu] of h) {
-      gCpu.push([cpu]); gMem.push([mem]); gIo.push([rd, wr]); gNet.push([dn, up]);
-      if (graphs[4] && gpu != null) graphs[4].push([gpu]);
-    }
-    for (const g of graphs) g.show();
-  } catch (e) { /* backend not up yet; graphs fill as data arrives */ }
+  let h;
+  if (CONFIG.mock) h = Array.from({ length: SPAN }, (_, i) => ({ ...mock.next(), ts: Date.now() / 1000 - SPAN + i }));
+  else try { h = await fetchJson('/api/history'); } catch (e) { return; }     // not up yet; they fill as data arrives
+  if (!h.length) return;
+  clearSamples();
+  for (const d of h.slice(-SPAN - 2)) addSample(d);
+  measure();
+  for (const p of Object.values(INST)) if (!ev.frozen.has(p.id)) readout(p, lastStats);
 }
 
 /* ============================================================
-   Minor glitches: a few seconds each, every 8-15 minutes. One panel
+   Minor glitches: a few seconds each, every few minutes. One panel
    (or the whole HUD) misbehaves, then everything settles back. Each one
    registers undo steps in ev.cleanup first, so ending it early (lock,
    fullscreen, real alert) always leaves the screen as it was.
@@ -3889,6 +3906,110 @@ function toast(title, color, wait) {
     },
   };
 }
+
+const rgbOf = hex => { const n = parseInt(hex.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255]; };
+const frac = v => v - Math.floor(v);
+/* calls step(0-1) ten times a second for a while, and draws too when the rain isn't there to do it */
+async function play(ms, wait, step) {
+  for (let t = 0; t < ms; t += 100) { step(t / ms, t); if (!animTimer) drawInstruments(1); await wait(100); }
+  step(1, ms);
+}
+const smooth = q => q * q * (3 - 2 * q);
+/* ---- net dive: the GPU's traces lift off their lanes and become the ridges of a landscape, flown over toward the
+   Blackwall. The ridges keep the shape of the real data; the readings beside them stay live. */
+let dive = null;        // { lift: 0-1 lanes to landscape, pos: ridges flown past, base: pos where the lanes are, near: 0-1 to the wall, red, open: 0-1 how far the wall has split }
+const RIDGES = 26;
+let wallCv = null;
+const SPARKS = Array.from({ length: 90 }, () => [Math.random() * Math.PI * 2, Math.random(), .4 + Math.random() * .8]);      // data seen through the split: angle, phase, speed
+function drawDive(c, p, slide) {
+  const g = dive, G = p.G, x0 = G.x0, w = G.x1 - x0, y0 = G.top + 2, y1 = G.axis - 6, h = y1 - y0, cx = x0 + w / 2, T = performance.now() / 1000, sin = Math.sin;
+  if (g.lift < 1) { c.globalAlpha = (1 - g.lift) ** 2; for (const L of p.lanes) drawLane(c, L, G, slide); drawAxis(c, G.x0, G.x1, G.axis); c.globalAlpha = 1; }
+  const horizon = y0 + h * (.34 + .4 * g.near), cell = 4.5;
+  c.save(); c.beginPath(); c.rect(x0, y0, w, h); c.clip();
+  // the wall: columns of red data, which part in the middle
+  const tall = (16 + (horizon - y0) * 1.1 * g.near ** .7) * g.lift, cols = Math.ceil(w / cell), rows = Math.ceil(tall / cell);
+  if (rows > 1) {
+    if (!wallCv) wallCv = document.createElement('canvas');
+    if (wallCv.width !== cols || wallCv.height !== rows) { wallCv.width = cols; wallCv.height = rows; }
+    const wc = wallCv.getContext('2d'), img = wc.createImageData(cols, rows), px = img.data, hot = rgbOf(COLORS.magenta), white = rgbOf(COLORS.bright);
+    for (let r = 0, i = 0; r < rows; r++) for (let q = 0; q < cols; q++, i++) {
+      const s = frac(sin(q * 12.9898) * 43758.5), top = (.04 + .16 * frac(s * 7 + T * .05)) * rows;      // every column its own height and speed
+      if (r < top) continue;
+      const gap = g.open * (cols * .2 + 3 * sin(r * .55 + T * 2) + 5 * (frac(sin(r * 45.3) * 7531.3) - .5)) * (.45 + .55 * r / rows), edge = Math.abs(q - cols / 2) - gap;      // ragged, wider at the foot
+      if (g.open && edge < 0) continue;
+      const run = frac(r * .045 - T * (.25 + s * .6) + s * 5), bit = frac(sin(q * 78.2 + (r + Math.floor(T * 6 * s)) * 37.7) * 9631.7);
+      let v = .1 + run ** 4 * .5 + (bit > .82 ? .22 : 0), white2 = 0;
+      if (g.open && edge < 9) { const heat = (1 - edge / 9) ** 2 * Math.min(1, g.open * 3); v += heat; white2 = heat ** 2 * .9; }      // white-hot along the split
+      v = Math.min(1, v) * (.55 + .45 * g.near); const j = i * 4;
+      for (let k = 0; k < 3; k++) px[j + k] = hot[k] * v + (white[k] - hot[k] * v) * white2;
+      px[j + 3] = 255;
+    }
+    wc.putImageData(img, 0, 0);
+    if (g.open) {      // beyond it: light, and data streaming past
+      const my = horizon - tall * .42, glow = c.createRadialGradient(cx, my, 0, cx, my, tall * .8);
+      glow.addColorStop(0, rgba(COLORS.cyan, .5 * g.open)); glow.addColorStop(1, rgba(COLORS.cyan, 0));
+      c.fillStyle = glow; c.fillRect(cx - w * .22, horizon - tall, w * .44, tall);
+      c.lineWidth = 1.4;
+      for (const [a, phase, v] of SPARKS) {
+        const t = frac(phase + T * v * .7), r0 = t * t * w * .3, r1 = r0 + 3 + t * 22, ca = Math.cos(a), sa = sin(a) * .7;
+        c.strokeStyle = rgba(v > 1 ? COLORS.bright : COLORS.cyan, t * g.open); c.beginPath(); c.moveTo(cx + ca * r0, my + sa * r0); c.lineTo(cx + ca * r1, my + sa * r1); c.stroke();
+      }
+    }
+    c.imageSmoothingEnabled = false; c.globalAlpha = g.lift; c.drawImage(wallCv, x0, horizon - tall + 3, cols * cell, rows * cell);
+    c.globalAlpha = 1; c.strokeStyle = rgba(COLORS.bg, .7 - .5 * g.open); c.lineWidth = .8; c.beginPath();
+    for (let q = 1; q < cols; q++) { c.moveTo(x0 + q * cell, horizon - tall); c.lineTo(x0 + q * cell, horizon + 3); }
+    c.stroke();
+  }
+  // the ridges, far to near, each hiding what is behind it
+  const first = Math.ceil(g.pos), N = 72, up = smooth(g.lift);
+  for (let id = first + RIDGES - 1; id >= first; id--) {
+    const d = id - g.pos, z = 1 + d * .5, ground = horizon + (y1 + 26 - horizon) / z, i = id - g.base, key = i >= 0 && i < 25 && i % 5 === 2, L = p.lanes[key ? 4 - (i - 2) / 5 : (id % 5 + 5) % 5];
+    if (!key && g.lift < .15) continue;
+    const alpha = (key ? 1 : g.lift) * Math.min(1, (RIDGES - d) / 7) * (g.lift < 1 ? 1 : Math.min(1, d * 1.2 + .15)), data = L.data, span = L.hi - L.lo || 1;
+    const ridge = new Path2D();
+    for (let k = 0; k <= N; k++) {
+      const x = x0 + w * k / N, X = (x - cx) * z, j = data.length - 1 - (1 - k / N) * (SPAN - 1) - (1 - slide), a = data[Math.floor(j)], b = data[Math.ceil(j)], q = a == null ? L.lo : a + ((b == null ? a : b) - a) * (j - Math.floor(j)), real = L.avg == null ? 0 : Math.max(0, Math.min(1, (q - L.lo) / span));
+      const side = Math.min(1, Math.abs(X) / 330) ** 1.6, rough = Math.abs(sin(X * .012 + id * 1.7) + .6 * sin(X * .029 + id * 2.9) + .35 * sin(X * .067 + id * 4.3));
+      const y = ground - (side * rough * 92 + real * 34 + (g.shake ? Math.abs(sin(X * .05 + T * 30 + id)) * 40 * g.shake : 0)) / z ** .85;
+      ridge.lineTo(x, key ? (L.y + L.h * (1 - real)) * (1 - up) + y * up : y);
+    }
+    const land = new Path2D(ridge); land.lineTo(G.x1, y1 + 4); land.lineTo(x0, y1 + 4);
+    c.globalAlpha = up; c.fillStyle = COLORS.bg; c.fill(land); c.globalAlpha = 1;
+    const red = Math.max(0, Math.min(1, g.red * 1.7 - (1 - d / RIDGES)));       // the red comes in from the far end
+    c.strokeStyle = rgba(red > .5 || red * 2 > frac(sin(id * 91.7) * 4375.5 + T) ? COLORS.magenta : COLORS.cyan, alpha * (.35 + .6 * (1 - d / RIDGES)));
+    c.lineWidth = key && g.lift < 1 ? 1.5 : .8 + .9 / z; c.lineJoin = 'round'; c.stroke(ridge);
+  }
+  if (g.flash) { c.fillStyle = rgba(COLORS.bright, g.flash); c.fillRect(x0, y0, w, h); }
+  c.restore();
+}
+
+/* shift a few bands of a canvas sideways, after it was drawn */
+function tearCanvas(v, amount) {
+  const { cv, ctx } = v, k = cv.width / v.w;
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  for (let i = 0; i < 5; i++) {
+    const y = Math.floor(rnd(.2, .9) * cv.height), h = Math.ceil(rnd(3, 16) * k);
+    ctx.drawImage(cv, 0, y, cv.width, h, Math.round(rnd(-1, 1) * amount * k), y, cv.width, h);
+  }
+  ctx.restore();
+}
+/* skies no forecast should have. `rain` colors the rain behind the whole HUD */
+const FALSE_SKIES = [
+  { text: 'ACID RAIN', kind: 'rain', ink: '#9DFF3C', temp: 88, hum: 340, wind: 41, rain: true },
+  { text: 'ASH FALL', kind: 'snow', ink: '#B9A9A0', temp: 131, hum: 0, wind: 9, rain: true },
+  { text: 'BLOOD MOON', kind: 'clear', ink: '#FF2A4A', temp: -66, hum: 66, wind: 0, night: true, rain: true },
+  { text: 'PLASMA STORM', kind: 'storm', ink: '#C77DFF', temp: 2077, hum: 13, wind: 777, rain: true },
+  { text: 'SKY NOT FOUND', kind: 'fog', ink: '#FCEE0A', temp: 404, hum: 404, wind: 404 },
+];
+
+/* Latin text spelled out in Arabic letters, by sound: the same words, in another script */
+const ARABIC = { sh: 'ش', th: 'ث', kh: 'خ', gh: 'غ', ph: 'ف', ch: 'تش', ck: 'ك', oo: 'و', ee: 'ي', ou: 'و', ce: 'س', ci: 'سي', a: 'ا', b: 'ب', c: 'ك', d: 'د', e: '', f: 'ف', g: 'ج', h: 'ه', i: 'ي', j: 'ج', k: 'ك',
+  l: 'ل', m: 'م', n: 'ن', o: 'و', p: 'ب', q: 'ق', r: 'ر', s: 'س', t: 'ت', u: 'و', v: 'ف', w: 'و', x: 'كس', y: 'ي', z: 'ز', ',': '،', '?': '؟', ';': '؛', '%': '٪' };
+const toArabic = word => word.toLowerCase().replace(/([a-z])\1/g, (m, c) => 'oe'.includes(c) ? m : c).replace(/^e(?!e)/, 'i')
+  .replace(/sh|th|kh|gh|ph|ch|ck|oo|ee|ou|ce|ci|[a-z,?;%]/g, m => ARABIC[m]).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]) || word;
+
+/* events that only make sense with something to play on */
+const NEEDS = { sky: () => !!wxReal, hijack: () => feed.news.length > 0, dive: () => $('hero').classList.contains('with-gpu') };
 
 const testIp = () => pick(['203.0.113', '198.51.100', '192.0.2']) + '.' + ((Math.random() * 254 + 1) | 0);   // documentation ranges
 
@@ -4007,22 +4128,132 @@ const MINOR = {
     move(''); say('ALIGNED');
     await wait(1200);
   },
+
+
+  /* sensor fault: the weather flips through every sky it knows, then settles on one it shouldn't */
+  async sky(box, wait) {
+    if (!wxReal) return;
+    const panel = $('p-weather'), say = faultTag(panel, 'SENSOR FAULT'), real = wxReal, f = pick(FALSE_SKIES);
+    const show = w => { wx = wxFake = w; showFeeds(); if (!animTimer) drawFeeds(performance.now()); };
+    ev.cleanup.push(() => { wxFake = null; wx = wxReal; showFeeds(); if (!animTimer) drawFeeds(performance.now()); });
+    const flip = async n => {
+      for (let i = 0; i < n; i++) {
+        const [, kind, text] = pick(WMO), off = () => rnd(-60, 60);
+        show({ ...real, kind, text, temp: real.temp + off(), feels: real.feels + off(), hum: rnd(0, 100), wind: rnd(0, 120), tear: 40 });
+        await wait(rnd(80, 190));
+      }
+    };
+    await flip(12);
+    say('NO SUCH SKY');
+    if (f.rain) rain.tint = f.ink;
+    const hours = real.hours.map(h => [...h]);
+    for (let t = 0, n = rnd(7000, 9000); t < n; t += 250) {
+      for (const h of hours) { h[1] += rnd(-9, 9); h[2] = Math.max(0, Math.min(100, h[2] + rnd(-25, 25))); }
+      const near = v => v + (Math.random() < .3 ? rnd(-9, 9) : 0);
+      show({ ...real, ...f, mph: Math.min(60, f.wind), sun: f.night ? [] : real.sun, hours, feels: near(f.temp * 1.1), temp: near(f.temp), hi: near(f.temp + 20), lo: near(-f.temp), tear: Math.random() < .25 ? 30 : 0 });
+      await wait(250);
+    }
+    rain.tint = null; say('RESYNC');
+    await flip(6);
+    wxFake = null; wx = wxReal; showFeeds();
+    say('SKY RESTORED');
+    await wait(1400);
+  },
+
+  /* hijack: someone switches the news over to Arabic script, word by word, until the locale is put back */
+  async hijack(box, wait) {
+    const panel = $('p-news'), list = $('queue');
+    if (!feed.news.length) return;
+    freeze(panel);
+    const src = [...srcEl.children], keep = { src: src.map(e => e.textContent), list: list.innerHTML };
+    const turn = rtl => { for (const e of [headEl, srcEl, ...list.children]) e.dir = rtl ? 'rtl' : ''; };
+    ev.cleanup.push(() => {     // the story it cut into starts over
+      turn(false); src.forEach((e, i) => { e.textContent = keep.src[i]; }); list.innerHTML = keep.list; headEl.textContent = title; headEl.style.color = '';
+      told = Math.min(told, 0); shown = -1;
+    });
+    const say = faultTag(panel, 'SIGNAL HIJACK'), g = rain.glyphs, garble = s => Array.from(s, () => pick(g)).join('');
+    // every word in a box of its own, so the ones that have switched don't reorder the ones that haven't
+    const words = [];
+    const split = (el, text) => {
+      el.textContent = '';
+      for (const was of text.split(/\s+/).filter(Boolean)) { const b = document.createElement('bdi'); b.style.display = 'inline-block'; b.textContent = was; el.append(b, ' '); words.push({ b, was, now: toArabic(was) }); }
+    };
+    split(headEl, title); src.forEach((e, i) => split(e, keep.src[i]));
+    for (const e of list.querySelectorAll('span, em')) split(e, e.textContent);
+    const sweep = async key => {      // a wave of words, each scrambled for a moment before it settles
+      const order = words.map((w, i) => ({ w, at: i * .35 + rnd(0, 7) | 0 })), end = Math.max(...order.map(o => o.at)) + 4;
+      for (let t = 0; t <= end; t++) {
+        for (const { w, at } of order) if (t >= at && t <= at + 3) w.b.textContent = t === at + 3 ? w[key] : garble(w[key]);
+        await wait(55);
+      }
+    };
+    await sweep('now');
+    headEl.style.color = COLORS.yellow; turn(true); say('LOCALE: AR');
+    for (let t = 0, n = rnd(6500, 8500); t < n; t += 130) {
+      const w = pick(words), odd = Math.random() < .35;
+      if (odd) w.b.textContent = Math.random() < .3 ? w.was : garble(w.now);      // it slips now and then
+      await wait(130);
+      if (odd) w.b.textContent = w.now;
+    }
+    say('RESTORING'); turn(false); headEl.style.color = '';
+    await sweep('was');
+    say('LOCALE: EN');
+    await wait(1200);
+  },
+
+  /* net dive: the GPU's traces open up into cyberspace. It flies up to the Blackwall, which splits open, then slams shut */
+  async dive(box, wait) {
+    const say = faultTag($('p-gpu'), 'NET DIVE');
+    const g = dive = { lift: 0, pos: 0, base: 0, near: 0, red: 0, open: 0, shake: 0, flash: 0 };
+    let speed = 0, at = performance.now();
+    const fly = (want, rate = .12) => { const now = performance.now(); speed += (want - speed) * rate; g.pos += speed * (now - at) / 1000; at = now; };
+    ev.cleanup.push(() => { dive = null; if (!animTimer) drawInstruments(1); });
+    await play(1300, wait, q => { g.lift = smooth(q); });
+    at = performance.now();
+    await play(3600, wait, q => { fly(7); g.near = q * .12; });
+    say('BLACKWALL AHEAD');
+    await play(3200, wait, q => { fly(6); g.near = .12 + .88 * smooth(q); g.red = q * .8; });
+    say('BREACH');
+    await play(3000, wait, q => { fly(2.5); g.open = smooth(Math.min(1, q * 1.5)); g.red = .8 + q * .2; });
+    say('BLACK ICE // HOSTILE');
+    await play(800, wait, q => { fly(0, .3); g.shake = q; g.open = 1 - q * q; });
+    g.open = 0;
+    say('JACKING OUT');
+    await play(400, wait, q => { g.flash = .75 * (1 - q); g.shake = 1 - q; g.near = 1 - q * .5; });
+    g.flash = g.shake = 0;
+    const from = g.pos, to = g.base = Math.ceil(from + 1);
+    await play(900, wait, q => { g.near = .5 * (1 - smooth(q)); g.red = 1 - q; g.pos = from + (to - from) * smooth(q); });
+    await play(1200, wait, q => { g.lift = 1 - smooth(q); });
+    dive = null; say('LINK CLEAN');
+    await wait(1400);
+  },
+
+  /* routing fault: two panels of a size trade places, work there for a moment, and get sent back */
+  async reroute(box, wait) {
+    const pair = pick([['p-cpu', 'p-gpu'], ['p-mem', 'p-net'], ['p-weather', 'p-news']].map(q => q.map($)).filter(q => q.every(p => p.offsetParent)));
+    const moves = pair.map(displace), says = pair.map(p => faultTag(p, 'ROUTE FAULT'));
+    const [a, b] = pair, dx = b.offsetLeft - a.offsetLeft, dy = b.offsetTop - a.offsetTop;
+    const at = (k, j = 0) => moves.forEach((move, i) => move(`translate(${((i ? -dx : dx) * k + rnd(-j, j)).toFixed(1)}px, ${((i ? -dy : dy) * k + (i ? 1 : -1) * Math.sin(k * Math.PI) * 26).toFixed(1)}px)`));
+    const ease = q => q * q * (3 - 2 * q);
+    for (let i = 0; i < 6; i++) { at(0, 5); await wait(60); }
+    for (let i = 1; i <= 14; i++) { at(ease(i / 14), i < 14 ? 4 : 0); await wait(40); }
+    says.forEach(say => say('WRONG SOCKET'));
+    await wait(rnd(5000, 7000));
+    says.forEach(say => say('REROUTING'));
+    for (let i = 13; i >= 0; i--) { at(ease(i / 14)); await wait(40); }
+    moves.forEach(move => move('')); says.forEach(say => say('ROUTE OK'));
+    await wait(1200);
+  },
 };
 
 /* ============================================================
    Boot
    ============================================================ */
-let gCpu, gMem, gIo, gNet;
 async function boot() {
   loadColors();
   fitStage();
   addEventListener('resize', () => { fitStage(); if (CONFIG.rain) rain.init(); if (chase.on) { world.resize(); paintCockpit(); } });
   await document.fonts.ready;
-  gCpu = new Graph('g-cpu', [{ color: 'yellow' }], { max: 100, bars: true });
-  gMem = new Graph('g-mem', [{ color: 'magenta', fill: true }], { max: 100 });
-  gIo = new Graph('g-io', [{ color: 'yellow', fill: true }, { color: 'magenta' }], { floor: 1e5, fmt: fmtRate });
-  gNet = new Graph('g-net', [{ color: 'cyan', fill: true }, { color: 'magenta' }], { floor: 6e4, fmt: fmtRate });
-  graphs = [gCpu, gMem, gIo, gNet];
   if (CONFIG.rain) rain.init(); else rain.cv.style.display = 'none';
   if (!CONFIG.crt) $('crt').style.display = 'none';
   if (CONFIG.mock) { scheduleEvent('major'); scheduleEvent('minor'); scheduleEvent('corp'); scheduleEvent('getaway'); }   // otherwise from the backend, below
@@ -4053,7 +4284,7 @@ async function boot() {
   blinker($('link'), 1100, 450);
   blinker($('cursor'), 530, 530);
 
-  // first frame: build the layout, then pre-fill graph history
+  // first frame: build the layout, then pre-fill the traces
   if (CONFIG.mock) render(mock.next());
   else {
     try { const d = await fetchJson(STATS_URL); if (d.cpu) render(d); adoptSchedule(d.schedule); } catch (e) {}

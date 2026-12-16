@@ -218,6 +218,31 @@ class ScheduleTest(unittest.TestCase):
         self.assertIsNone(hud.Schedule(self.path).due["major"])
 
 
+class TraceSampleTest(unittest.TestCase):
+    """What /api/history keeps has the shape of /api/stats, as the page reads both with the same code."""
+    STATS = {
+        "ts": 12.5, "host": "x", "procs": {"cpu": [], "mem": []},
+        "cpu": {"model": "m", "cores": 2, "threads": 4, "total": 5.0, "per": [1, 2, 3, 14], "freq": 3.1, "temp": None,
+                "load": [.5, .4, .3]},
+        "mem": {"total": 100, "used": 40, "pct": 40.0, "swap_total": 0},
+        "io": {"read": 10.7, "write": 0.0, "nvme_temp": None},
+        "net": {"iface": "e", "ip": None, "down": 3.9, "up": 1.2},
+        "gpu": {"name": "g", "util": 7, "temp": 40, "power": 20.1, "power_limit": 215.0, "mem_used": 1, "mem_total": 8},
+    }
+
+    def test_keeps_what_the_traces_need(self):
+        s = hud.trace_sample(self.STATS)
+        self.assertEqual(s["ts"], 12.5)
+        self.assertEqual(s["cpu"], {"total": 5.0, "per": [1, 2, 3, 14], "freq": 3.1, "temp": None, "load": [.5], "threads": 4})
+        self.assertEqual((s["mem"], s["io"], s["net"]), ({"used": 40, "total": 100}, {"read": 10, "write": 0}, {"down": 3, "up": 1}))
+        self.assertEqual(s["gpu"]["util"], 7)
+        self.assertIsNone(s["gpu"]["fan"])      # not every card has one
+        self.assertNotIn("procs", s)
+
+    def test_without_a_gpu(self):
+        self.assertIsNone(hud.trace_sample({**self.STATS, "gpu": None})["gpu"])
+
+
 class HttpTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
