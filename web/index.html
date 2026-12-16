@@ -610,6 +610,7 @@ const CONFIG = {
   corp: {                           // corporate takeover: once a day a corp seizes the HUD (see CORPS)
     hours: [9, 23],                 // it happens at a random time between these hours
     minutes: 60,                    // and the corp keeps the HUD this long
+    restHours: 8,                   // no other corp this soon after one lets go (the backend's CORP_REST)
     pick: params.get('corp'),       // ?corp=NAME: that corp for previews; on its own it just shows its theme
   },
   getaway: {                        // getaway: a rare surprise car chase that replaces the HUD (see GETAWAY)
@@ -1316,6 +1317,7 @@ class Abort extends Error {}
 const ev = {
   running: null, kind: null, last: null, override: {},
   next: Infinity, nextMinor: Infinity, nextCorp: Infinity, nextGetaway: Infinity,   // when the next event of each kind is due (Date.now() ms)
+  stale: false,                          // hidden since the last poll: the due times may be out of date
   hold: null,                            // kind whose due time is a local ?event= preview, not the shared one
   cleanup: [],                           // undo steps registered by a running event, run by endEvent()
   frozen: new Set(),                     // panel ids whose stats updates are paused by a minor event
@@ -1369,6 +1371,7 @@ function inCorpHours(hours = CONFIG.corp.hours) {
 const seenDue = {};
 function adoptSchedule(sched) {
   if (!sched) return;
+  if (!document.hidden) ev.stale = false;
   for (const kind of Object.keys(DUE)) {
     const t = sched[kind];
     if (seenDue[kind] === t) continue;
@@ -1396,6 +1399,10 @@ function eventTick() {      // called from tick(), twice a second
     else { logEvent('getaway', 'escape', 'skipped', whyNot()); applyChase(false); }
     return;
   }
+  // a hidden page (a background browser tab) doesn't poll, so its due times are old: it must not
+  // run or postpone anything on the shared schedule until it has been seen and has polled again
+  if (document.hidden) ev.stale = true;
+  if (ev.stale && !CONFIG.mock) return;
   const kind = now >= ev.nextCorp ? 'corp' : now >= ev.nextGetaway ? 'getaway' : now >= ev.next ? 'major' : now >= ev.nextMinor ? 'minor' : null;
   if (!kind) return;
   if (chaseNow()) return;                     // mid-chase nothing else happens: it all waits for the HUD to come back
@@ -1403,6 +1410,8 @@ function eventTick() {      // called from tick(), twice a second
   if (kind === 'getaway' && ev.hold !== 'getaway' && !inCorpHours(CONFIG.getaway.hours)) { setDue('getaway', nextCorpTime(true, CONFIG.getaway.hours)); return; }
   // came due outside its hours (postponed past them, or the machine was off): the next time within them
   if (kind === 'corp' && ev.hold !== 'corp' && !inCorpHours()) { setDue('corp', nextCorpTime(true)); return; }
+  // one corp a day: never a second on top of the first, or soon after it
+  if (kind === 'corp' && ev.hold !== 'corp' && corp.state && now < corp.state.until + CONFIG.corp.restHours * 3600000) { setDue('corp', nextCorpTime(false)); return; }
   if (!eventOk()) { logEvent(kind, '', 'postponed', whyNot()); scheduleEvent(kind, CONFIG.events.retryMin); return; }
   if (kind === 'corp') return runEvent('corp', 'takeover');
   if (kind === 'getaway') return runEvent('getaway', 'breakout');
@@ -4291,7 +4300,7 @@ async function boot() {
   }
   if (built) await prefill();
   pollFeeds();
-  document.addEventListener('visibilitychange', () => { setAnimating(shouldAnimate()); if (!document.hidden) poll(); });
+  document.addEventListener('visibilitychange', () => { ev.stale = true; setAnimating(shouldAnimate()); if (!document.hidden) poll(); });
   poll();
 }
 boot();

@@ -201,6 +201,17 @@ class ScheduleTest(unittest.TestCase):
             self.assertFalse(self.schedule.set_chase(start, until), (start, until))
         self.assertEqual(self.schedule.chase, {"start": now, "until": now + 1800})
 
+    def test_one_corp_a_day(self):
+        now = time.time()
+        self.assertTrue(self.schedule.set("corp", now + 60))
+        self.schedule.set_takeover("shinra", now + 3600)
+        tomorrow = now + 3600 + hud.CORP_REST + 60
+        self.assertTrue(self.schedule.set("corp", tomorrow))
+        for at in (now + 600, now + 2 * 3600):    # a background tab postponing the one that just ran
+            self.assertFalse(self.schedule.set("corp", at))
+        self.assertEqual(self.schedule.due["corp"], tomorrow)
+        self.assertTrue(self.schedule.set("minor", now + 600))
+
     def test_a_chase_survives_a_reload(self):
         now = time.time()
         self.schedule.set("getaway", now + 86400)

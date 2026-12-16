@@ -68,6 +68,7 @@ FEED_RETRY = 60         # first wait after a failed fetch (s); doubles up to the
 NEWS_RETRY = 120        # when only some of the news sites answered, ask the others again after this (s)
 FEED_MAX = 4_000_000    # largest answer accepted, in bytes
 RESKIN = os.environ.get("CYBERHUD_RESKIN", "1") != "0"   # corporate takeovers recolor KDE too (0 = wallpaper only)
+CORP_REST = 8 * 3600    # no new corporate takeover this soon after one ends (s)
 RESKIN_EVERY = 5.0      # seconds between checks whether a takeover started or ended
 RESTORE_TRIES = 12      # failed restores before giving up until the next start (about an hour, backing off)
 RESTORE_MAX_WAIT = 600  # longest wait between those tries (s)
@@ -291,6 +292,9 @@ class Schedule:
         if kind not in self.KINDS or not (now - 86400 < at < now + 30 * 86400):
             return False
         with self.lock:
+            # one corp a day, even if a page with an old schedule asks for another
+            if kind == "corp" and self.takeover and at < self.takeover["until"] + CORP_REST:
+                return False
             self.due[kind] = at
             self._save()
         return True
