@@ -358,7 +358,7 @@ class Reskin:
     PALETTES = {
         "arasaka":  ("#070103", "#FF1F35", "#E8EDF2", "#FF7A59", "#FFF2F2", "#6e4049"),
         "militech": ("#040602", "#F2B10A", "#A9CC5A", "#E8572E", "#EEF3E2", "#5b6648"),
-        "shinra":   ("#0A0405", "#E0222F", "#E8C06A", "#3DFFA0", "#F7EEDD", "#6e5544"),
+        "shinra":   ("#0A0405", "#E8C06A", "#3DFFA0", "#FF3A40", "#F7EEDD", "#8a6e58"),
         "weyland":  ("#070500", "#F5B400", "#74FF82", "#FF7A1A", "#FFF6DC", "#6a5e38"),
         "tessier":  ("#04030C", "#DCE5FF", "#7EA9FF", "#C58CFF", "#F3F5FF", "#4d5180"),
     }

@@ -201,39 +201,39 @@ The gap between glitches is `CONFIG.events.minorEveryMin`.
 
 Once a day, at a random time between 09:00 and 23:00 (one that comes due outside those hours,
 postponed or with the machine off, moves to the next time within them), a corp makes a hostile takeover of the
-machine. A buyout runs, the corp's logo card slams in, and the screen flickers between owners
-until the system monitors are gone and the corp's workstation has taken their place: its logo,
-clock, an employee record for you (clearance, a drifting loyalty-style metric, status) and a
-feed of corporate notices. KDE goes with it: the backend switches the color scheme (windows,
-apps) and the Plasma theme (taskbar, popups) to the corp's colors. After an hour the lease
-expires, the monitors come back and KDE gets your own scheme and theme back. It is never the
+machine. Your panels are seized one after the other, and the corp's control room comes up in their
+place, running on this machine's real readings. Every couple of minutes it has a set piece of its
+own. KDE goes with it: the backend switches the color scheme (windows, apps) and the Plasma theme
+(taskbar, popups) to the corp's colors. After 25 minutes the room shuts down panel by panel, the
+HUD comes back and KDE gets your own scheme and theme back. There are at least 8 hours between
+takeovers, and it is never the
 same corp two days running. A real red alert brings the monitors back at once, and the minor
 glitches and major events wait until the corp has gone.
 
 Your color scheme and Plasma theme are saved in `~/.local/state/cyberhud/reskin.json` before
 the first switch. If the machine goes down mid-takeover they are restored the next time the
-backend starts (once the hour is over), and `uninstall.sh` restores them too. The record is
+backend starts (once the takeover is over), and `uninstall.sh` restores them too. The record is
 only dropped once KDE reads back as restored. Until then the backend retries, waiting longer
 each time, and after about an hour it gives up until its next start; `uninstall.sh` keeps the
 record and says so. A copy of your own scheme and theme stays in `reskin-user.json`, so a
 takeover never mistakes a CyberHUD scheme for yours, and if the record is lost or damaged KDE
 goes back to that copy. When the backend stops (logout, a reinstall) your colors are put back
-too, so the login and lock screens aren't left in a corp's; if the hour isn't over, the takeover
+too, so the login and lock screens aren't left in a corp's; if its time isn't up, the takeover
 picks up again at the next start. If you replace both the corp's scheme and its theme during
-the hour, your choice is kept when it ends; replace only one and it is overwritten. Apps
+the takeover, your choice is kept when it ends; replace only one and it is overwritten. Apps
 that ignore KDE colors (Chrome, Discord and other Electron or GTK apps) keep their own. To keep
 takeovers on the wallpaper only, install with `CYBERHUD_RESKIN=0 ./install.sh`; later installs
 keep that choice until you pass `CYBERHUD_RESKIN=1`.
 
-| Corp | Preview |
-|---|---|
-| Arasaka (Cyberpunk) | `?corp=arasaka` |
-| Militech (Cyberpunk) | `?corp=militech` |
-| Shinra (Final Fantasy VII) | `?corp=shinra` |
-| Weyland-Yutani (Alien) | `?corp=weyland` |
-| Tessier-Ashpool (Neuromancer) | `?corp=tessier` |
+| Corp | Control room | Set piece | Preview |
+|---|---|---|---|
+| Arasaka (Cyberpunk) | counterintelligence: every CPU thread under watch, files on the busiest processes | full sweep | `?corp=arasaka` |
+| Militech (Cyberpunk) | fire control: the threads as contour terrain, processes as tracks over it (their places are made up, their height is CPU share) | fire mission | `?corp=militech` |
+| Shinra (Final Fantasy VII) | mako reactor: the threads well up in the core, the GPU drives the beam | mako surge | `?corp=shinra` |
+| Weyland-Yutani (Alien) | ship's bridge: a descent steered by CPU and GPU load, and MU-TH-UR answering with real readings | turbulence | `?corp=weyland` |
+| Tessier-Ashpool (Neuromancer) | the matrix: threads, processes, disks and GPU as a city of light | a wall of ICE | `?corp=tessier` |
 
-`?corp=NAME` on its own shows that corp's theme. `?event=takeover` plays the takeover
+`?corp=NAME` on its own shows that corp's control room. `?event=takeover` plays the takeover
 (add `&corp=NAME` to choose the corp) and `?event=reclaim` plays the end of one. Timing is in
 `CONFIG.corp`. Some logos are fan renditions, but the Arasaka and Shinra ones are traced from
 the official logos, and the names belong to their owners. Rethink this before making the repo
@@ -351,7 +351,7 @@ Configure Desktop and Wallpaper > CyberHUD > Dashboard URL), for example
 | `bottom=N` | space kept clear for the Plasma panel, in 1080p pixels (default 58) |
 | `alert=1` | force red alert on, to preview it |
 | `event=NAME` | play an event 2 s after load: `ice`, `angel`, `laughing`, a minor glitch: `tear`, `signal`, `corrupt`, `brownout`, `probe`, `drift`, `sky`, `hijack`, `dive`, `reroute`, the corporate `takeover` / `reclaim`, or the `getaway` / `escape` |
-| `corp=NAME` | show a corp's takeover theme: `arasaka`, `militech`, `shinra`, `weyland`, `tessier` |
+| `corp=NAME` | show a corp's control room: `arasaka`, `militech`, `shinra`, `weyland`, `tessier` |
 | `getaway=N` | jump straight into an N-minute getaway chase (with `event=getaway`: its length) |
 
 ## Notes

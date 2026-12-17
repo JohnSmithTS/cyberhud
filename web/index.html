@@ -29,22 +29,27 @@
 :root[data-corp=arasaka] {
   --bg: #070103; --yellow: #FF1F35; --cyan: #E8EDF2; --magenta: #FF7A59;
   --dim: #6e4049; --bright: #FFF2F2; --panel: rgba(20, 3, 7, .8);
+  --label: #b9b3b8; --note: #857a80; --line: #7d6f76; --warn: #FF9A6B; --trip: #FF1F35;
 }
 :root[data-corp=militech] {
   --bg: #040602; --yellow: #F2B10A; --cyan: #A9CC5A; --magenta: #E8572E;
   --dim: #5b6648; --bright: #EEF3E2; --panel: rgba(10, 14, 6, .8);
+  --label: #b3bf98; --note: #8a9672; --line: #74805c;
 }
 :root[data-corp=shinra] {
-  --bg: #0A0405; --yellow: #E0222F; --cyan: #E8C06A; --magenta: #3DFFA0;
-  --dim: #6e5544; --bright: #F7EEDD; --panel: rgba(22, 8, 8, .8);
+  --bg: #0A0405; --yellow: #E8C06A; --cyan: #3DFFA0; --magenta: #FF3A40;
+  --dim: #8a6e58; --bright: #F7EEDD; --panel: rgba(22, 8, 8, .8);
+  --label: #c9ab86; --note: #a0876c; --line: #8d7258;
 }
 :root[data-corp=weyland] {
   --bg: #070500; --yellow: #F5B400; --cyan: #74FF82; --magenta: #FF7A1A;
   --dim: #6a5e38; --bright: #FFF6DC; --panel: rgba(16, 12, 2, .8);
+  --label: #c9b070; --note: #a08c55; --line: #857445; --trip: #FF4A2A;
 }
 :root[data-corp=tessier] {
   --bg: #04030C; --yellow: #DCE5FF; --cyan: #7EA9FF; --magenta: #C58CFF;
   --dim: #4d5180; --bright: #F3F5FF; --panel: rgba(8, 7, 26, .8);
+  --label: #a3abdc; --note: #7d84b8; --line: #666da3; --warn: #FFC46B; --trip: #FF5C8A;
 }
 
 /* red alert palette: swapped in while an alert is active (see CONFIG.alert) */
@@ -168,7 +173,6 @@ body.blink-off .panel.crit::before { opacity: .15; }
 /* ---------------------------------------------------------------- random events */
 #event { position: absolute; inset: 0; z-index: 5; display: none; align-items: center; justify-content: center; pointer-events: none; }
 #event.on { display: flex; }
-#event.dim { background: rgba(0, 0, 0, .88); }   /* behind the takeover card, so the machine swap only shows through */
 #host.hacked { font-size: 58px; }
 
 /* terminal box shared by the ICE and Laughing Man events */
@@ -248,55 +252,21 @@ body.blink-off .hex.alt, body:not(.blink-off) .hex:not(.alt) { opacity: .3; }
 .lm svg { width: 380px; height: 380px; flex: none; filter: drop-shadow(0 0 24px rgba(40, 120, 255, .65)); }
 .lm .ev-box { --ec: #3D8BFF; width: 900px; }
 
-/* corporate takeover: the logo band, and the logo left faintly over the HUD afterwards */
-.corp-card {
-  --cc: var(--yellow);
-  width: 100%; box-sizing: border-box; padding: 44px 0 48px; background: rgba(0, 0, 0, .96);
-  border-top: 4px solid var(--cc); border-bottom: 4px solid var(--cc);
-  display: flex; align-items: center; justify-content: center; gap: 64px;
-  animation: corp-in .5s steps(5) 1;
-}
-@keyframes corp-in {
-  0% { transform: scaleY(.02); filter: brightness(3) } 40% { transform: scaleY(1.06) translateX(-14px) }
-  70% { transform: translateX(9px) } 100% { transform: none }
-}
-.corp-card svg { width: 330px; height: 330px; flex: none; filter: drop-shadow(0 0 26px var(--cg)); }
-.corp-text { display: flex; flex-direction: column; gap: 8px; width: 1060px; }
-.corp-name { font: 900 104px/1 'Orbitron', sans-serif; letter-spacing: 14px; color: var(--cc); text-shadow: 0 0 22px var(--cg); white-space: nowrap; }
-.corp-name.long { font-size: 70px; letter-spacing: 8px; }
-.corp-sub { font: 700 30px/1.2 'Orbitron', var(--jp), sans-serif; letter-spacing: 6px; color: var(--bright); margin-bottom: 18px; }
-.corp-text .ev-line { font-size: 31px; letter-spacing: 2px; }
-:root[data-corp] #f-text { display: none; }
-
-/* the corp's workstation: replaces the monitors for the hour. A real red alert brings them back. */
-#corp-desk {
-  display: none; position: absolute; inset: 0; z-index: 3; box-sizing: border-box;
-  padding: 22px 30px var(--reserve-bottom, 58px); flex-direction: column; gap: 14px;
-}
-:root[data-corp]:not(.alert) #corp-desk { display: flex; }
+/* the corp's control room: replaces the panels while it lasts. A real red alert brings them back. */
+#corp-desk { display: none; position: absolute; inset: 0; z-index: 3; }
+:root[data-corp]:not(.alert) #corp-desk { display: block; }
 :root[data-corp]:not(.alert) #stage > :not(#corp-desk):not(#event):not(.toast) { visibility: hidden; }
-.desk-top { display: flex; justify-content: space-between; align-items: center; font-size: 27px; letter-spacing: 3px; color: var(--dim); }
-.desk-top .mtag { --c: var(--yellow); height: 30px; font-size: 18px; line-height: 30px; padding: 0 30px 0 18px; }
-.desk-top b { color: var(--yellow); font-weight: normal; }
-.desk-hero { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 90px; }
-.desk-hero svg { width: 430px; height: 430px; flex: none; filter: drop-shadow(0 0 34px var(--glow)); }
-.desk-id { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.desk-name { font: 900 136px/1 'Orbitron', sans-serif; letter-spacing: 18px; color: var(--yellow); text-shadow: -3px 0 var(--magenta), 3px 0 var(--cyan); white-space: nowrap; }
-.desk-name.long { font-size: 88px; letter-spacing: 10px; }
-.desk-sub { font: 700 32px/1.2 'Orbitron', var(--jp), sans-serif; letter-spacing: 7px; color: var(--bright); }
-.desk-clock { margin-top: 26px; font: 700 96px/1 'Orbitron', sans-serif; letter-spacing: 6px; color: var(--cyan); text-shadow: 0 0 14px var(--glow); }
-.desk-clock i { display: inline-block; width: var(--dw, .8em); text-align: center; font-style: normal; }
-.desk-low { display: grid; grid-template-columns: 1fr 1.25fr; gap: 16px; height: 300px; }
-.desk-low .panel { gap: 10px; }
-.desk-low .kv { font-size: 30px; }
-.desk-low .kv label { min-width: 215px; }
-.desk-low .kv em { font-size: 30px; }
-.desk-low .bar { height: 14px; }
-.desk-feed { display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; flex: 1; min-height: 0; overflow: hidden; font-size: 27px; letter-spacing: 1px; }
-.desk-feed .ev-line:last-child { color: var(--bright); }
-.desk-foot { font-size: 28px; letter-spacing: 2px; color: var(--cyan); padding: 0 4px; }
-.desk-foot i { font-style: normal; color: var(--yellow); }
-
+#corp-desk canvas { position: absolute; }
+.seal {
+  position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; gap: 26px;
+  background: rgba(10, 4, 5, .96); animation: seal-in .34s steps(5) 1;
+}
+.seal::before, .seal::after { content: ''; position: absolute; left: 0; right: 0; height: 2px; background: var(--sc); }
+.seal::before { top: 32px; } .seal::after { bottom: 32px; }
+.seal svg { width: 96px; height: 96px; }
+.seal b { display: block; font: 700 36px/1.1 Rajdhani; letter-spacing: 4px; color: #F7EEDD; }
+.seal span { font: 700 17px/1.4 Rajdhani, var(--jp); letter-spacing: 3px; color: var(--sc); }
+@keyframes seal-in { 0% { clip-path: inset(50% 0 50% 0); filter: brightness(3) } 100% { clip-path: inset(0); filter: none } }
 .hazard {
   height: 10px;
   background: repeating-linear-gradient(-45deg, var(--yellow) 0 11px, var(--bg) 11px 22px);
@@ -546,7 +516,7 @@ footer { display: flex; justify-content: space-between; font-size: 28px; letter-
   </div>
 
   <footer>
-    <div class="prompt"><span id="f-text">&gt; wake up, <span id="f-user">user</span>. the city never sleeps</span><span id="f-corp"></span><span class="cursor blinker" id="cursor">_</span></div>
+    <div class="prompt"><span id="f-text">&gt; wake up, <span id="f-user">user</span>. the city never sleeps</span><span class="cursor blinker" id="cursor">_</span></div>
     <div class="status">UPTIME <b id="uptime">--</b> // SYS.INTEGRITY <b id="integrity">--.-%</b> // ICE <b id="ice">ONLINE</b></div>
   </footer>
 
@@ -609,7 +579,7 @@ const CONFIG = {
   },
   corp: {                           // corporate takeover: once a day a corp seizes the HUD (see CORPS)
     hours: [9, 23],                 // it happens at a random time between these hours
-    minutes: 60,                    // and the corp keeps the HUD this long
+    minutes: 25,                    // and the corp keeps the HUD this long
     restHours: 8,                   // no other corp this soon after one lets go (the backend's CORP_REST)
     pick: params.get('corp'),       // ?corp=NAME: that corp for previews; on its own it just shows its theme
   },
@@ -626,6 +596,7 @@ const css = name => getComputedStyle(document.documentElement).getPropertyValue(
 const COLORS = {};
 function loadColors() {
   for (const k of ['yellow', 'cyan', 'magenta', 'dim', 'bright', 'bg', 'label', 'note', 'line']) COLORS[k] = css('--' + k);
+  COLORS.warn = css('--warn') || COLORS.yellow; COLORS.trip = css('--trip') || COLORS.magenta;
   // glows and tints that CSS can't derive from a variable (no color-mix() in QtWebEngine 5.15)
   const r = document.documentElement.style;
   r.setProperty('--glow', rgba(COLORS.cyan, .45));
@@ -787,17 +758,19 @@ function readout(p, d) {
 }
 
 /* ---- samples. Both the stats and what /api/history remembers of them come through here */
-let heatHist = [], sampledTs = null, sampledAt = 0;
+let heatHist = [], procHist = [], sampledTs = null, sampledAt = 0;
 function addSample(d) {
   for (const L of CHANNELS) {
     const v = L.get(d), top = typeof L.full === 'function' ? L.full(d) : L.full;
     L.data.push(Number.isFinite(v) ? v : null); if (L.data.length > SPAN + 2) L.data.shift();
     if (Number.isFinite(top)) L.top = top;
   }
+  const ps = {}; if (d.procs) for (const p of d.procs.cpu) ps[p.name] = (ps[p.name] || 0) + p.pct;     // not in /api/history
+  procHist.push(ps); if (procHist.length > SPAN + 2) procHist.shift();
   heatHist.push(d.cpu.per); if (heatHist.length > SPAN + 2) heatHist.shift();
   sampledTs = d.ts;
 }
-function clearSamples() { for (const L of CHANNELS) L.data = []; heatHist = []; }
+function clearSamples() { for (const L of CHANNELS) L.data = []; heatHist = []; procHist = []; }
 /* each trace's scale and statistics, after new samples */
 function measure() {
   sampledAt = performance.now();
@@ -817,7 +790,7 @@ function measure() {
   paintHeat();
 }
 /* white, yellow and magenta by the limits in CONFIG.warn */
-const levelColor = (v, limits) => !limits || v == null ? null : v >= limits[1] ? COLORS.magenta : v >= limits[0] ? COLORS.yellow : null;
+const levelColor = (v, limits) => !limits || v == null ? null : v >= limits[1] ? COLORS.trip : v >= limits[0] ? COLORS.warn : null;
 
 /* ---- drawing */
 function drawAxis(c, x0, x1, y) {
@@ -841,7 +814,7 @@ function drawLane(c, L, G, slide) {
   for (let q = L.lo; q <= L.hi + 1e-9; q += L.step) { const yy = Math.round(Y(q)) + .5; c.moveTo(G.x0, yy); c.lineTo(G.x1, yy); }
   c.stroke();
   c.save(); c.beginPath(); c.rect(G.x0, y - 2, w, h + 4); c.clip();
-  if (L.limits) [COLORS.yellow, COLORS.magenta].forEach((col, i) => {
+  if (L.limits) [COLORS.warn, COLORS.trip].forEach((col, i) => {
     const q = L.limits[i]; if (q <= L.lo || q >= L.hi) return;
     c.strokeStyle = rgba(col, .6); c.setLineDash([5, 4]); c.beginPath(); c.moveTo(G.x0, Y(q)); c.lineTo(G.x1, Y(q)); c.stroke(); c.setLineDash([]);
   });
@@ -868,7 +841,7 @@ function drawLane(c, L, G, slide) {
   const gy = q => y + h - Math.max(0, Math.min(1, q / L.top)) * h;
   c.fillStyle = rgba(COLORS.line, .2); c.fillRect(G.gauge, y, 5, h);
   if (now != null) { c.fillStyle = color; c.fillRect(G.gauge, gy(now), 5, y + h - gy(now)); }
-  if (L.limits) [COLORS.yellow, COLORS.magenta].forEach((col, i) => { c.fillStyle = col; c.fillRect(G.gauge - 2, gy(L.limits[i]), 9, 1); });
+  if (L.limits) [COLORS.warn, COLORS.trip].forEach((col, i) => { c.fillStyle = col; c.fillRect(G.gauge - 2, gy(L.limits[i]), 9, 1); });
 }
 /* The traces slide from one sample to the next; with nothing animating they step instead (slide = 1). The small
    panels move about 3 px a second, so every other frame will do for them. */
@@ -1113,7 +1086,8 @@ function armJobs() {
 function animTick() {
   const now = performance.now();
   runJobs(now);
-  if (chaseShown()) world.frame();   // the chase's world takes the rain's place
+  if (roomShown()) roomFrame();
+  else if (chaseShown()) world.frame();   // the chase's world takes the rain's place
   else {
     if (CONFIG.rain) rain.frame();
     if (feedBeat++ % 2) { drawFeeds(now); if (dive) drawInstruments(null, 'p-gpu'); }
@@ -1123,7 +1097,7 @@ function animTick() {
 }
 function setAnimating(on) {
   if (on) resumeBlinkers();
-  if (!CONFIG.rain && !chaseShown()) on = false;   // nothing animates; instruments and feeds redraw on data
+  if (!CONFIG.rain && !chaseShown() && !roomShown()) on = false;   // nothing animates; instruments and feeds redraw on data
   if (on && !animTimer) { clearTimeout(jobTimer); jobTimer = null; animTick(); }
   else if (!on && animTimer) { clearTimeout(animTimer); animTimer = null; armJobs(); }
 }
@@ -1161,7 +1135,7 @@ function resumeBlinkers() { for (const b of blinkers) if (b.parked) b.start(); }
 /* ============================================================
    Clock
    ============================================================ */
-let clockCells = [], deskCells = [];
+let clockCells = [];
 function buildClock() { clockCells = digitCells($('clock')); }
 /* fill a clock element with six digit cells; returns them */
 function digitCells(c) {
@@ -1184,13 +1158,11 @@ function tick() {
     document.body.classList.toggle('blink-off', d.getMilliseconds() >= 500);
     const t = pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds());
     clockCells.forEach((el, i) => setText(el, t[i]));
-    deskCells.forEach((el, i) => setText(el, t[i]));
     const date = `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}`;
     const key = DAYS[d.getDay()] + date;
     if (cache.get('date') !== key) { cache.set('date', key); $('date').innerHTML = `<b>${DAYS[d.getDay()]}</b> // ${date} // ${(CORPS[document.documentElement.dataset.corp] || {}).time || 'NIGHT CITY TIME'}`; }
   }
   eventTick();
-  deskTick();
   chaseTick();
   setTimeout(tick, 500 - d.getMilliseconds() % 500 + 5);
 }
@@ -1323,6 +1295,7 @@ const ev = {
   frozen: new Set(),                     // panel ids whose stats updates are paused by a minor event
   recent: [],                            // the last few minor events, which don't come round again yet
 };
+const plainWait = ms => new Promise(r => setTimeout(r, ms));
 const rnd = (a, b) => a + Math.random() * (b - a);
 const hexBytes = n => Array.from({ length: n }, () => ((Math.random() * 256) | 0).toString(16).toUpperCase().padStart(2, '0'));
 const eventOk = () => !locked && !document.hidden && !alertState.on;
@@ -1347,7 +1320,7 @@ const whyNot = () => locked ? 'locked' : document.hidden ? 'hidden' : alertState
 const DUE = { major: 'next', minor: 'nextMinor', corp: 'nextCorp', getaway: 'nextGetaway' };
 function setDue(kind, t, share = true) {
   ev[DUE[kind]] = t;
-  if (share && !CONFIG.mock) fetch(`/api/schedule?kind=${kind}&at=${t / 1000}`, { method: 'POST', cache: 'no-store' }).catch(() => {});
+  if (share && !CONFIG.mock && !corp.local) fetch(`/api/schedule?kind=${kind}&at=${t / 1000}`, { method: 'POST', cache: 'no-store' }).catch(() => {});
 }
 const everyMin = kind => kind === 'major' ? CONFIG.events.everyMin : kind === 'minor' ? CONFIG.events.minorEveryMin
   : kind === 'getaway' ? CONFIG.getaway.everyDays.map(d => d * 1440) : null;
@@ -1613,13 +1586,7 @@ const EVENTS = {
    ============================================================ */
 const CORPS = {
   arasaka: {
-    desk: { os: 'ARASAKA OS 7.2', id: 'A', clearance: 'LEVEL 2 // PROBATIONARY', metric: 'LOYALTY', status: 'UNDER OBSERVATION',
-      notes: ['all cyberware must be registered with corporate security', 'saburo arasaka thanks you for your continued loyalty',
-        'unauthorized netrunning on this deck is grounds for termination', 'your productivity is under review',
-        'daily loyalty affirmation: COMPLETE', 'counterintelligence reminds you: walls have ears'] },
-    name: 'ARASAKA', sub: 'ARASAKA CORPORATION // 荒坂', time: 'ARASAKA STANDARD TIME',
-    prompt: '> this deck is arasaka property. comply',
-    lines: ['> node annexed by arasaka counterintelligence', '> all netrunner activity on this deck is now logged', '"loyalty is rewarded. disloyalty is remembered."'],
+    name: 'ARASAKA', time: 'ARASAKA STANDARD TIME',
     svg: `<svg viewBox="0 0 200 200"><g fill="#FF1F35">
       <path d="M100 2.5 A97.5 97.5 0 1 1 99.9 2.5 Z M100 15.5 A84.5 84.5 0 1 0 100.1 15.5 Z" fill-rule="evenodd"/>
       <circle cx="100" cy="63" r="26.5"/><circle cx="51" cy="97" r="25.5"/><circle cx="149" cy="97" r="25.5"/>
@@ -1627,26 +1594,14 @@ const CORPS = {
       <path d="M58 104 L100 146 L142 104" fill="none" stroke="#FF1F35" stroke-width="13"/></svg>`,
   },
   militech: {
-    desk: { os: 'MILITECH TACNET 4', id: 'M', clearance: 'E-3 // PRIVATE FIRST CLASS', metric: 'READINESS', status: 'ON STANDBY',
-      notes: ['ordnance inventory reconciled: 0 discrepancies', 'weapons qualification due in 3 days',
-        'smartgun links must be recalibrated weekly', 'requisition 4471-B approved',
-        'see something? report it. militech is listening', 'perimeter drones: all units reporting'] },
-    name: 'MILITECH', sub: 'MILITECH INTERNATIONAL ARMAMENTS', time: 'MILITECH ZULU TIME',
-    prompt: '> militech thanks you for your service',
-    lines: ['> node requisitioned under emergency protocol', '> threat assessment of owner: NEGLIGIBLE', '"when diplomacy fails."'],
+    name: 'MILITECH', time: 'MILITECH ZULU TIME',
     svg: `<svg viewBox="0 0 200 200"><g fill="#F2B10A">
       <path d="M100 6 L180 48 V132 L100 194 L20 132 V48 Z M100 22 L34 56 V125 L100 176 L166 125 V56 Z" fill-rule="evenodd"/>
       <path d="M52 140 V58 L100 102 L148 58 V140 H128 V100 L100 126 L72 100 V140 Z"/>
       <path d="M72 150 H128 L100 166 Z"/></g></svg>`,
   },
   shinra: {
-    desk: { os: 'SHINRA MAKO NET', id: 'S', clearance: 'GRADE C // SECTOR 7 MAINTENANCE', metric: 'MAKO QUOTA', status: 'WATCHED BY THE TURKS',
-      notes: ['reactor no. 1 output: nominal', 'the plate above sector 7 is perfectly safe',
-        'avalanche activity reported. stay vigilant', 'the president will address midgar at 19:00',
-        'soldier recruitment open at your nearest shinra office', 'jenova project: access denied'] },
-    name: 'SHINRA', sub: 'SHINRA ELECTRIC POWER COMPANY // 神羅', time: 'MIDGAR TIME',
-    prompt: '> midgar never sleeps. neither does shinra',
-    lines: ['> mako reactor output rerouted to this node', '> soldier 1st class dispatched to your location', '"for a brighter, mako-powered tomorrow."'],
+    name: 'SHINRA', time: 'MIDGAR TIME',
     svg: `<svg viewBox="0 0 200 200">
       <g fill="none" stroke="#E8C06A"><rect x="21" y="21" width="158" height="158" stroke-width="2.5"/><rect x="27" y="27" width="146" height="146" stroke-width="1"/></g>
       <path d="M100 1 L199 100 L100 199 L1 100 Z" fill="#0A0405"/>
@@ -1656,25 +1611,13 @@ const CORPS = {
       <path transform="translate(41 51.5) scale(1.104)" fill="#F7EEDD" fill-rule="evenodd" d="M38.3 3.4 L37.9 3.7 L37.7 4.2 L37.3 7.6 L38.6 11 L38.8 28.3 L38.9 28.7 L38.5 29.1 L34.6 30 L28.5 32.3 L27.9 32.1 L27.5 30.8 L26.7 30 L26.2 29.8 L25.1 30 L24.4 30.4 L22.6 32.1 L21 32.5 L19.6 33.2 L14 36.6 L9.9 38.6 L7.1 38.9 L4.4 39.8 L2.7 41.5 L2.7 42.4 L3.5 43.6 L4.4 43.9 L7.1 43.8 L9.4 42.7 L19.9 36.2 L21.3 36.1 L22 36.5 L22 37.1 L21.2 38.3 L12.7 47.8 L11.6 49.2 L11.1 50.6 L11.4 52.6 L12.1 53.4 L12.9 53.6 L14.1 52.2 L16.8 46.9 L17.4 46.2 L17.9 46.2 L18.2 46.5 L18.4 47.4 L18.2 60.1 L18.7 60.5 L19.4 60.5 L20.9 58.5 L22 56 L22 54 L20.2 46.7 L19.8 43.8 L20.8 43 L21.7 43 L22.7 43.8 L22.7 45.3 L23.2 46.9 L24.6 49.6 L25.3 50.2 L25.8 50.4 L26.5 50 L27.5 49 L28.2 47.2 L28.2 45.3 L27.7 44 L26.7 43 L22.8 42.9 L22.1 42.5 L21.3 42.5 L20.9 42.1 L20.9 41.7 L23 39 L26.2 34 L27.1 33.4 L28 33.8 L29.1 37.1 L31.8 47.9 L31.8 51.3 L32.2 51.8 L32.8 51.8 L34.4 51.1 L37.1 51.1 L38.1 51.4 L39.3 52.2 L39.3 64.4 L39.1 64.6 L38.9 74.6 L38.4 79.9 L38 81.5 L37.2 83.4 L38.2 83.3 L39.3 81.2 L40.4 76.9 L42.7 60.8 L43 55.3 L43.2 55.1 L43.2 52.4 L43.5 52.1 L45.1 52.1 L47.6 52.7 L49 53.4 L51.2 55.5 L54.3 52.2 L55.2 49.2 L56.4 42.9 L57.7 32.9 L57.7 31.2 L56.9 30.4 L56.3 30.4 L54.7 28.6 L53.8 28 L51.7 27.7 L44.4 27.9 L44.1 27.6 L44.1 9.2 L43.4 7.6 L39.9 4.3 L39 3.6ZM84 18.2 L80.8 18.6 L76.2 19.6 L71 21.4 L65.1 24.3 L62.1 24.1 L61.8 24.4 L62 25.4 L63.4 27.2 L64.6 29.7 L66.2 30.9 L67.8 31.1 L68 31.3 L68 32.9 L67.3 34.6 L62.7 39.2 L61.4 41 L61.2 41.7 L61.4 42.9 L62 44 L63.6 45.8 L63.8 46.3 L63.4 47.6 L61.8 49.2 L61.1 50.3 L61.1 51.2 L62.1 51.8 L63.7 51.8 L64.7 51.4 L66.2 50.7 L70.8 47.5 L71.7 47.1 L72.2 47.1 L72.5 47.4 L71.8 49.9 L71.8 51.3 L72.2 51.8 L73.1 51.8 L74 51.4 L75.2 50.3 L75.9 48.7 L76.1 46.7 L75.7 45.4 L74.7 44.6 L72.8 44.8 L70.3 46.6 L67.6 47.9 L65.8 47.9 L65.4 47.4 L65.4 46.7 L66 46.1 L67.4 45.5 L68.2 44.7 L68.8 43.4 L69.7 43.4 L70.8 42.9 L71.4 42.2 L72 41 L71.6 39 L69.8 37.1 L69.5 36.3 L69.6 35.1 L70.2 34.4 L70.2 33.3 L69.1 30.8 L70.3 30.2 L73.5 29.8 L78.5 29.6 L78.8 29.9 L78.8 32.2 L77.7 35.1 L77.7 37.8 L78.1 38.4 L78.8 38.7 L78.2 53.7 L78 53.8 L78.2 68.5 L78.4 68.7 L78.4 71 L79.3 72.9 L80.4 74.1 L81.4 73.7 L82.9 71.2 L83 65.8 L83.8 65.4 L84.7 64.3 L92.4 66.1 L97.2 66.8 L100 66.9 L100 63.1 L98.1 61.2 L94.4 60.7 L90.8 60.7 L90.4 60.3 L90.4 57.1 L90.8 56.6 L96.2 56.6 L96.8 55.6 L96.6 54.9 L95.1 53.4 L93.8 52.9 L91.3 52.9 L91.1 52.6 L91.1 50.4 L91.3 50.2 L93.1 50 L94.2 49.5 L95.4 48.3 L95.7 47.2 L94.9 46.6 L91.2 46.8 L90.9 46.5 L90.7 45.1 L90.7 42.9 L91.5 42.5 L93.5 42.5 L96.5 42 L97.6 41.6 L98.4 40.8 L96 38.6 L94.4 38.6 L91.3 39.1 L91.1 38.8 L91.1 37.9 L91.8 35.8 L91.6 34.7 L90.1 33.2 L89 32.5 L88.5 32.5 L88 33.5 L87.7 36.5 L87.9 40.1 L82.4 42.1 L81.7 42.1 L81.2 41.5 L81.2 36.5 L81.4 36 L83.8 33.8 L83.8 32.9 L81.4 30.1 L81.4 29.6 L82.2 29.1 L92.1 28.9 L92.3 28.7 L92.3 27.9 L94.5 26.3 L95.4 24.7 L95.4 23.3 L94.5 21.2 L92.6 19.5 L89.2 18.4ZM76.4 21.9 L78.8 22 L80.1 22.5 L81.1 23.5 L81.2 25.4 L80.8 25.9 L77.9 26.1 L76.3 26.4 L75.3 27 L74.4 27 L73.6 25.3 L73.2 23.1 L74 22.3ZM85.2 21.9 L86.5 21.8 L89.7 23.4 L91.1 24.9 L90.9 25.8 L90.4 26.2 L89.9 26.2 L87.2 25.2 L85.1 24.8 L84.8 24.6 L84.8 22.2ZM16.2 23.2 L15.5 23.8 L15.7 25.1 L16.2 27.1 L17.1 28.7 L18.1 29.6 L18.8 30 L20.1 30 L21.5 29.3 L22.5 27.6 L22.3 26.3 L21.6 25.3 L19 23.8ZM67.9 24.4 L69.2 24.3 L70.2 25.3 L70.7 26.5 L70.7 27.6 L69 28.6 L68.1 29.5 L67.5 29.2 L67.5 26.5 L66.8 25.3 L67.1 24.6ZM44.8 32.2 L51 32.1 L52.1 32.5 L52.7 33.1 L52.7 38.3 L52.3 41.2 L51.4 45.1 L50.7 47.2 L49.9 48.6 L43.5 48.4 L43.2 48.1 L43.2 44.2 L43.5 43.9 L46.5 43.8 L49 43.2 L49.9 42.9 L50.7 42.1 L48.8 39.1 L48.5 38.9 L44.7 39.1 L44.3 38.7 L44.5 32.6ZM38.4 33.3 L38.8 33.2 L39.5 34 L39.5 38.1 L39.3 38.5 L39 38.8 L34.2 38.8 L33.6 37.8 L33 35.8 L33 34.9 L34 34.3ZM67 39.2 L67.6 39.1 L68.4 39.9 L68.6 41.7 L68 42.8 L67.1 43.6 L65.6 43.6 L64.6 42.8 L64.5 41.7ZM34.5 41.5 L35.3 41.4 L39.1 43.8 L39.3 47.6 L39 47.9 L36.7 47.7 L35.2 47.1 L35 44.9 L34.1 42.2ZM82.5 43.7 L84.2 43.6 L85.3 43.9 L86.4 45.1 L87.1 46.9 L87.1 47.6 L83.8 49.1 L82.8 49.3 L82.3 48.8 L81.6 46 L81.8 44.4ZM85.9 50.8 L86.9 50.7 L87.1 51 L87.3 54 L86.9 54.5 L84.7 55.4 L83.3 55.5 L82.9 54.6 L82.9 52.1 L83.3 51.6ZM70.8 54.3 L69.8 54.9 L69.8 55.6 L70.2 56.9 L71 57.7 L71.3 57.7 L72.7 56.7 L72.9 56 L71.7 54.3ZM66.3 55 L65.7 55.6 L65.9 58.3 L66.8 60.4 L67.4 61.1 L68.3 61.1 L69.1 59.7 L68.9 58.1 L67.9 56 L66.7 55ZM61.2 56.8 L60.7 57.1 L60.5 58.3 L59.5 60.8 L59.8 62.8 L60.9 64.6 L62.4 66.2 L63.7 67 L65.1 67.1 L65.7 66.5 L65.9 64.7 L65 61.2 L63.6 58.7ZM84.6 57.1 L86.9 57 L87.3 57.4 L87.5 61 L87.1 61.4 L84.6 61.8 L84.1 61.3 L83 57.6 L83.5 57.1Z"/></svg>`,
   },
   weyland: {
-    desk: { os: 'MU-TH-UR 6000', id: 'WY', clearance: 'CONTRACT CREW // NON-ESSENTIAL', metric: 'EXPENDABILITY', status: 'PRIORITY ONE PENDING',
-      notes: ['signal of unknown origin intercepted', 'science officer has full authority',
-        'all other considerations secondary', 'hypersleep is not a vacation',
-        'the company thanks you for your sacrifice', 'return of organism for analysis: PRIORITY ONE'] },
-    name: 'WEYLAND-YUTANI', sub: 'WEYLAND-YUTANI CORP // ウェイランド・ユタニ', time: 'COMPANY TIME',
-    prompt: '> building better worlds',
-    lines: ['> MU-TH-UR 6000 interface established', '> special order 937: crew expendable', '"building better worlds."'],
+    name: 'WEYLAND-YUTANI', time: 'COMPANY TIME',
     svg: `<svg viewBox="0 0 200 200"><g fill="#F5B400">
       <path d="M6 58 H52 L78 126 L100 82 L122 126 L148 58 H194 L136 158 H112 L100 134 L88 158 H64 Z"/>
       <path d="M30 40 H170 L164 48 H36 Z"/></g></svg>`,
   },
   tessier: {
-    desk: { os: 'STRAYLIGHT // T-A CORE', id: 'TA', clearance: 'GUEST OF THE FAMILY', metric: 'ICE INTEGRITY', status: 'THE HOUSE IS LISTENING',
-      notes: ['the dixie flatline construct is available for consultation', 'freeside orbit stable // spindle rotation nominal',
-        'the family is in cold sleep. do not disturb', 'there is a door open in the ice',
-        'an artificial intelligence would like a word', 'the head is speaking again'] },
-    name: 'TESSIER-ASHPOOL', sub: 'TESSIER-ASHPOOL S.A. // VILLA STRAYLIGHT', time: 'FREESIDE ORBIT TIME',
-    prompt: '> wintermute is watching',
-    lines: ['> wintermute has opened a door', '> uplink: freeside high orbit // straylight', '"the sky above the port was the color of television."'],
+    name: 'TESSIER-ASHPOOL', time: 'FREESIDE ORBIT TIME',
     svg: `<svg viewBox="0 0 200 200">
       <circle cx="100" cy="100" r="90" fill="none" stroke="#DCE5FF" stroke-width="4"/>
       <ellipse cx="100" cy="100" rx="90" ry="24" fill="none" stroke="#7EA9FF" stroke-width="5" transform="rotate(-22 100 100)"/>
@@ -1691,77 +1634,817 @@ const corp = {
 };
 const corpNow = () => corp.state && Date.now() < corp.state.until ? corp.state.corp : null;
 
+/* ============================================================
+   Control rooms: what a corp runs on this machine while it owns it. Each has its own layout and
+   centerpiece (see ROOMS), and every reading in them is real. One canvas holds the panels and a
+   second one, drawn more often, the centerpiece.
+   ============================================================ */
+const room = { name: null, at: 0, closing: 0, surge: 0, shock: -1, phase: 1 };
+const roomShown = () => !!room.name && !alertState.on;
+const MAKO = ['#0b3b2b', '#10583f', '#157a57', '#1ba272', '#27cf90', '#3dffa0', '#9dffd0', '#f2fff9'];
+const lane = (id, n) => INST[id].lanes.find(L => L.n === n);
+const clamp01 = v => Math.max(0, Math.min(1, v));
+
+function openRoom(name) {
+  const box = $('corp-desk');
+  box.innerHTML = '<canvas class="r-back"></canvas><canvas class="r-core"></canvas>';
+  const [back, core] = box.children;
+  Object.assign(room, { name, back, core, at: performance.now(), closing: 0, surge: 0, shock: -1, nextSurge: Date.now() + rnd(70, 130) * 1000, beat: 0, motes: [], log: [], seen: {}, lit: {}, flow: {}, last: performance.now(), surgeAt: 0, phase: 1, spin: 0, smooth: {}, slots: [], talk: { i: 0, t: 0, lines: [] } });
+  room.logo = new Image();
+  room.logo.src = 'data:image/svg+xml,' + encodeURIComponent((ROOMS[name].logo || (v => v))(CORPS[name].svg).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" '));
+  setAnimating(shouldAnimate());
+}
+function closeRoom() { if (!room.name) return; room.name = null; $('corp-desk').replaceChildren(); setAnimating(shouldAnimate()); }
+
+/* how far part i is up: they open one after the other, and close the same way */
+function partOpen(i) {
+  const now = performance.now();
+  if (room.closing) return 1 - smooth(clamp01((now - room.closing - (ROOMS[room.name].parts - 1 - i) * 260) / 420));
+  return smooth(clamp01((now - room.at - i * 420) / 650));
+}
+/* ---- Shinra: the control room of a mako reactor, and the reactor is this PC (roomPart to annunciator below) */
+/* size a canvas to its box in the stage's units */
+function roomFit(cv, x, y, w, h) {
+  const k = stageScale * (devicePixelRatio || 1), W = Math.round(w * k), H = Math.round(h * k), c = cv.getContext('2d');
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; cv.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px`; }
+  c.setTransform(W / w, 0, 0, H / h, 0, 0);
+  return c;
+}
+function txt(c, s, x, y, px, col, o = {}) {
+  c.font = `${o.w || 600} ${px}px ${o.f || 'Rajdhani'}`; c.textAlign = o.a || 'left'; c.textBaseline = 'alphabetic'; c.fillStyle = col;
+  if (!o.sp) { c.fillText(s, x, y, o.max); return; }
+  // letter spacing by hand (no ctx.letterSpacing in QtWebEngine 5.15)
+  c.textAlign = 'left';
+  const ws = [...s].map(ch => c.measureText(ch).width + o.sp), all = ws.reduce((a, b) => a + b, 0) - o.sp;
+  let X = o.a === 'right' ? x - all : o.a === 'center' ? x - all / 2 : x;
+  [...s].forEach((ch, i) => { c.fillText(ch, X, y); X += ws[i]; });
+}
+/* a panel: double gold rule, title in the top edge; draws its inside clipped to how far it is open */
+function roomPart(c, i, title, jp, r, note, draw) {
+  const q = partOpen(i); if (q <= 0) return;
+  const [x, y, w, h] = r, gold = COLORS.yellow;
+  c.save();
+  c.beginPath(); c.rect(x - 2, y + h / 2 - (h / 2 + 12) * q, w + 4, (h + 24) * q); c.clip();
+  const bg = c.createLinearGradient(0, y, 0, y + h); bg.addColorStop(0, 'rgba(34,14,12,.55)'); bg.addColorStop(1, 'rgba(12,5,6,.55)');
+  c.fillStyle = bg; c.fillRect(x, y, w, h);
+  c.lineWidth = 1; c.strokeStyle = rgba(gold, .55); c.strokeRect(x + .5, y + .5, w - 1, h - 1);
+  c.strokeStyle = rgba(gold, .16); c.strokeRect(x + 4.5, y + 4.5, w - 9, h - 9);
+  c.fillStyle = rgba(gold, .1); c.fillRect(x + 5, y + 5, w - 10, 27);
+  c.fillStyle = '#C41824'; c.fillRect(x + 5, y + 5, 5, 27);
+  txt(c, title, x + 22, y + 25, 18, COLORS.bright, { w: 700, sp: 2 });
+  const tw = [...title].reduce((a, ch) => a + c.measureText(ch).width + 2, 0);
+  txt(c, jp, x + 32 + tw, y + 24, 13, rgba(gold, .75), { w: 700, f: '"Noto Sans CJK JP"' });
+  if (note) txt(c, note, x + w - 16, y + 24, 15, COLORS.note, { a: 'right' });
+  draw(x, y + 32, w, h - 32);
+  c.restore();
+  if (q < 1) { c.fillStyle = rgba(gold, .9 * (1 - q) + .1); c.fillRect(x, y + h / 2 - h / 2 * q, w, 1.5); c.fillRect(x, y + h / 2 + h / 2 * q, w, 1.5); }
+}
+function roomLayout() {
+  const W = innerWidth / stageScale, H = innerHeight / stageScale, b = H - CONFIG.reserveBottom - 8, side = 462, low = 300, top = 122, mid = b - low - 14;
+  return { W, H, head: [30, 20, W - 60, 88], out: [30, top, side, mid - top], core: [30 + side + 14, top, W - 60 - 2 * side - 28, mid - top], heat: [W - 30 - side, top, side, mid - top],
+    ann: [30, mid + 14, 590, low], flow: [634, mid + 14, W - 634 - 634, low], log: [W - 30 - 590, mid + 14, 590, low] };
+}
+
+/* ---- the core: the last 45 s of every thread as a surface around the shaft. New samples well up in
+   the middle and travel outward; each thread keeps its own bearing. The beam is the GPU's load. */
+const CORE_T = 45;
+function shinraCore(c, w, h, now, dt) {
+  const q = partOpen(1);
+  if (q <= 0 || !heatHist.length) return;
+  const slide = clamp01((now - sampledAt) / CONFIG.pollMs), n = heatHist[0].length, seg = n * Math.max(2, Math.round(64 / n));
+  const rad = Math.min(w * .385, h * .68) * (.55 + .45 * q), cx = w / 2, cy = h * .47, tilt = .4, r0 = 26, lift = h * .3 * (1 + room.surge * .12);
+  const gpu = (lane('p-gpu', 'CORE').data.slice(-1)[0] || 0) / 100, pw = lane('p-gpu', 'POWER'), draw = clamp01((pw.data.slice(-1)[0] || 0) / (pw.top || 250));
+  room.spin += dt * (.02 + gpu * .1 + room.surge * .25);
+  const cos = [], sin = [];
+  for (let k = 0; k < seg; k++) { const a = room.spin + k / seg * Math.PI * 2; cos.push(Math.cos(a)); sin.push(Math.sin(a)); }
+  c.save(); c.globalAlpha = q; c.globalCompositeOperation = 'lighter'; c.lineWidth = 1;
+
+  // the shaft below it: containment rings going down into the glow
+  const deep = h * .5;
+  for (let k = 0; k < 9; k++) {
+    const z = ((k + frac(now / 9000)) / 9), rr = rad * (1.02 - z * .52), y = cy + z * deep;
+    c.strokeStyle = rgba(COLORS.cyan, .22 * (1 - z) * clamp01(z * 8 + .1)); c.beginPath(); c.ellipse(cx, y, rr, rr * tilt, 0, 0, Math.PI); c.stroke();
+  }
+  c.strokeStyle = rgba(COLORS.yellow, .13); c.beginPath();
+  for (let k = 0; k <= 16; k++) { const a = Math.PI * k / 16, C = Math.cos(a), N = Math.sin(a); c.moveTo(cx + C * rad * 1.02, cy + N * rad * 1.02 * tilt); c.lineTo(cx + C * rad * .5, cy + deep + N * rad * .5 * tilt); }
+  c.stroke();
+  const glow = c.createRadialGradient(cx, cy, 0, cx, cy, rad * 1.05), ga = .16 + gpu * .25 + room.surge * .3;
+  glow.addColorStop(0, rgba(COLORS.cyan, ga)); glow.addColorStop(.45, rgba(COLORS.cyan, ga * .28)); glow.addColorStop(1, rgba(COLORS.cyan, 0));
+  c.save(); c.translate(0, cy * (1 - .55)); c.scale(1, .55); c.fillStyle = glow; c.fillRect(0, -h, w, h * 4); c.restore();
+
+  // the surface, its segments sorted into brightness steps so each step is one stroke
+  const paths = MAKO.map(() => new Path2D()), rows = [];
+  const ease = Array.from({ length: seg / n }, (_, k) => smooth(k / (seg / n)));
+  for (let j = 0; j <= CORE_T; j++) {
+    const s = heatHist[heatHist.length - 1 - j]; if (!s) break;
+    const age = Math.min(CORE_T, j + slide - (j ? 0 : slide * .5)), u = age / CORE_T, r = r0 + (rad - r0) * u, fade = 1 - .55 * u;
+    const wave = room.shock >= 0 ? Math.exp(-(((u - room.shock) * 9) ** 2)) : 0, pts = new Float32Array(seg * 3);
+    for (let t = 0, k = 0; t < n; t++) {
+      const a = heatLevel(s[t]), b = heatLevel(s[(t + 1) % n]);
+      for (const e of ease) { const v = a + (b - a) * e, z = v * fade + wave * .18; pts[k * 3] = cx + cos[k] * r; pts[k * 3 + 1] = cy + sin[k] * r * tilt - z * lift; pts[k * 3 + 2] = v * (1 - .5 * u) + wave * .5 + room.surge * .2; k++; }
+    }
+    rows.push(pts);
+    for (let k = 0; k < seg; k++) {
+      const m = (k + 1) % seg, p = paths[Math.min(7, (Math.max(pts[k * 3 + 2], pts[m * 3 + 2]) * 9.5) | 0)];
+      p.moveTo(pts[k * 3], pts[k * 3 + 1]); p.lineTo(pts[m * 3], pts[m * 3 + 1]);
+    }
+  }
+  paths.forEach((p, i) => { c.strokeStyle = MAKO[i]; c.globalAlpha = q * (.5 + i * .07); c.lineWidth = i > 5 ? 1.5 : 1; c.stroke(p); });
+  c.globalAlpha = q; c.lineWidth = 1; c.strokeStyle = rgba(COLORS.cyan, .28); c.beginPath();
+  for (let t = 0; t < n; t++) rows.forEach((p, j) => { const k = t * ease.length * 3; j ? c.lineTo(p[k], p[k + 1]) : c.moveTo(p[k], p[k + 1]); });
+  c.stroke();
+
+  // the beam, and what rises in it
+  const bw = 10 + gpu * 46 + room.surge * 50, beam = c.createLinearGradient(cx - bw, 0, cx + bw, 0), ba = .12 + gpu * .4 + room.surge * .35;
+  beam.addColorStop(0, rgba(COLORS.cyan, 0)); beam.addColorStop(.5, rgba(COLORS.cyan, ba)); beam.addColorStop(1, rgba(COLORS.cyan, 0));
+  c.save(); c.beginPath(); c.rect(0, 36, w, cy - 36); c.clip(); c.fillStyle = beam; c.fillRect(cx - bw, 36, bw * 2, cy - 36);
+  const want = 22 + draw * 90 + room.surge * 80;
+  while (room.motes.length < want) room.motes.push({ a: Math.random() * 6.28, r: Math.random() ** 2, z: Math.random(), v: rnd(.05, .16) });
+  if (room.motes.length > want + 8) room.motes.length = want | 0;
+  c.fillStyle = MAKO[6]; c.beginPath();
+  for (const m of room.motes) {
+    m.z += dt * m.v * (1 + draw * 3 + room.surge * 4); if (m.z > 1) { m.z = 0; m.a = Math.random() * 6.28; }
+    const a = m.a + m.z * 3, rr = (14 + m.r * 120) * (1 - m.z * .5), s = 1 + (1 - m.z) * 1.6;
+    c.rect(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr * tilt - m.z * (cy - 40), s, s * 1.8);
+  }
+  c.globalAlpha = q * .75; c.fill(); c.restore();
+
+  // the bearing ring: one mark and live reading per thread
+  c.globalCompositeOperation = 'source-over'; c.globalAlpha = q;
+  const ro = rad + 14; c.strokeStyle = rgba(COLORS.yellow, .6); c.beginPath(); c.ellipse(cx, cy, ro, ro * tilt, 0, 0, 6.2832); c.stroke();
+  c.strokeStyle = rgba(COLORS.yellow, .22); c.beginPath(); c.ellipse(cx, cy, ro + 7, (ro + 7) * tilt, 0, 0, 6.2832); c.stroke();
+  c.strokeStyle = rgba(COLORS.yellow, .6); c.beginPath();
+  for (let k = 0; k < n * 5; k++) { const a = room.spin + k / (n * 5) * 6.2832, e = k % 5 ? 4 : 11; c.moveTo(cx + Math.cos(a) * ro, cy + Math.sin(a) * ro * tilt); c.lineTo(cx + Math.cos(a) * (ro + e), cy + Math.sin(a) * (ro + e) * tilt); }
+  c.stroke();
+  const per = heatHist[heatHist.length - 1];
+  for (let t = 0; t < n; t++) {
+    const a = room.spin + t / n * 6.2832, x = cx + Math.cos(a) * (ro + 38), y = cy + Math.sin(a) * (ro + 34) * tilt + 5 + Math.sin(a) * 8, front = .55 + .45 * (Math.sin(a) + 1) / 2, v = per[t];
+    txt(c, pad(t), x - 3, y, 13, rgba(COLORS.label, front * .8), { a: 'right' });
+    txt(c, v.toFixed(0) + '%', x + 2, y, 16, v >= 50 ? COLORS.yellow : rgba(COLORS.bright, front), { w: 700 });
+  }
+  c.restore();
+}
+
+/* ---- the panels */
+function shinraBack(c, now, dt, d) {
+  const L = roomLayout(), g = gpuOf(d), gold = COLORS.yellow, mako = COLORS.cyan, red = COLORS.magenta;
+  const slide = clamp01((now - sampledAt) / CONFIG.pollMs), cur = L2 => L2.data[L2.data.length - 1];
+  c.fillStyle = COLORS.bg; c.fillRect(0, 0, L.W, L.H);
+  const bg = c.createRadialGradient(L.W / 2, L.H * .42, 60, L.W / 2, L.H * .42, L.W * .6); bg.addColorStop(0, `rgba(16,64,44,${.34 + room.surge * .3})`); bg.addColorStop(.5, 'rgba(30,12,12,.35)'); bg.addColorStop(1, 'rgba(8,3,4,0)');
+  c.fillStyle = bg; c.fillRect(0, 0, L.W, L.H);
+
+  // header
+  let q = partOpen(0), [x, y, w, h] = L.head;
+  c.save(); c.globalAlpha = q;
+  if (room.logo.complete && room.logo.naturalWidth) c.drawImage(room.logo, x, y, 82, 82);
+  txt(c, 'SHINRA ELECTRIC POWER COMPANY', x + 102, y + 23, 19, gold, { w: 700, sp: 4 });
+  txt(c, '神羅電力公司', x + 621, y + 22, 16, rgba(gold, .7), { w: 700, f: '"Noto Serif CJK JP"', sp: 5 });
+  txt(c, 'MAKO REACTOR NO. 1', x + 100, y + 73, 50, COLORS.bright, { w: 700, sp: 3 });
+  txt(c, 'CONTROL ROOM', x + 620, y + 73, 25, COLORS.label, { sp: 4 });
+  const D = new Date(), t = [D.getHours(), D.getMinutes(), D.getSeconds()].map(pad).join(':');
+  c.font = '700 74px Rajdhani'; const dw = c.measureText('0').width, cw = dw * .42; let X = x + w;      // each digit in its own cell
+  for (const ch of [...t].reverse()) { const W = ch === ':' ? cw : dw; X -= W; txt(c, ch, X + W / 2, y + 56, 74, COLORS.bright, { w: 700, a: 'center' }); }
+  txt(c, `${DAYS[D.getDay()]}  ${D.getFullYear()}.${pad(D.getMonth() + 1)}.${pad(D.getDate())}`, x + w, y + 80, 20, gold, { a: 'right' });
+  // output: what the GPU draws, and the processor's load beside it
+  const pw = lane('p-gpu', 'POWER'), left = corp.state ? Math.max(0, corp.state.until - Date.now()) / 1000 : 0, hx = x + w - 800;
+  [['GPU DRAW', pw.avg == null ? '--' : (cur(pw) ?? 0).toFixed(1), 'W'], ['CPU LOAD', d.cpu.total.toFixed(1), '%'], ['CONTRACT', `${Math.floor(left / 60)}:${pad(Math.floor(left % 60))}`, 'LEFT']].forEach(([n, v, u], i) => {
+    const px = hx + i * 146; c.fillStyle = rgba(gold, .35); c.fillRect(px - 14, y + 12, 1, 62);
+    txt(c, n, px, y + 25, 15, COLORS.label); txt(c, v, px, y + 61, 38, i === 2 ? gold : mako, { w: 700 }); const vw = c.measureText(v).width; txt(c, u, px + vw + 6, y + 61, 15, COLORS.note);
+  });
+  c.fillStyle = gold; c.fillRect(x, y + h + 4, w * q, 2); c.fillStyle = rgba(gold, .35); c.fillRect(x, y + h + 8, w * q, 1);
+  c.restore();
+
+  roomPart(c, 1, 'CORE', '炉心', L.core, `${d.cpu.threads} CHANNELS  //  LAST ${CORE_T} S`, (x, y, w, h) => {
+    txt(c, d.cpu.model.replace(/ \d+-Core Processor/, '').toUpperCase(), x + 20, y + h - 18, 15, COLORS.note);
+    txt(c, 'HEIGHT = THREAD LOAD   BEAM = GPU LOAD', x + w - 18, y + h - 18, 15, COLORS.note, { a: 'right' });
+    if (room.surge > .05) { c.globalAlpha = Math.min(1, room.surge * 2); txt(c, 'MAKO SURGE', x + w / 2, y + h - 18, 24, COLORS.bright, { w: 700, a: 'center', sp: 6 }); c.globalAlpha = 1; }
+  });
+
+  roomPart(c, 2, 'OUTPUT', '出力', L.out, `${SPAN} S`, (x, y, w, h) => {
+    const rows = [[lane('p-gpu', 'POWER'), 'GPU DRAW', 'W'], [lane('p-gpu', 'CORE'), 'GPU LOAD', '%'], [lane('p-cpu', 'LOAD'), 'CPU LOAD', '%'], [lane('p-cpu', 'CLOCK'), 'CPU CLOCK', 'GHz']];
+    const listH = 132, st = (h - listH - 34) / rows.length, G = { x0: x + 50, x1: x + w - 128, gauge: x + w - 118 };
+    rows.forEach(([ch, name, u], i) => {
+      const yy = y + 10 + i * st, V = Object.create(ch); V.y = yy + 20; V.h = st - 30;
+      txt(c, name, G.x0, yy + 14, 16, COLORS.label); drawLane(c, V, G, slide);
+      const v = cur(ch), vx = x + w - 102;
+      txt(c, v == null ? '--' : v.toFixed(ch.dec), vx, yy + 44, 31, levelColor(v, ch.limits) || COLORS.bright, { w: 700 });
+      if (ch.avg != null) txt(c, `${u}   PK ${ch.max.toFixed(ch.dec)}`, vx, yy + 61, 14, COLORS.note);
+    });
+    drawAxis(c, G.x0, G.x1, y + h - listH - 22);
+    const ty = y + h - listH + 14;
+    c.fillStyle = rgba(gold, .25); c.fillRect(x + 16, ty - 8, w - 32, 1);
+    const list = busiest(5), max = Math.max(4, ...list.map(p => p.pct));
+    list.forEach((p, i) => {
+      const yy = ty + 13 + i * 22; txt(c, p.name, x + 18, yy, 16, COLORS.bright, { max: 150 });
+      c.fillStyle = rgba(COLORS.line, .16); c.fillRect(x + 176, yy - 9, w - 262, 7); c.fillStyle = mako; c.fillRect(x + 176, yy - 9, (w - 262) * p.pct / max, 7);
+      txt(c, p.pct.toFixed(1) + '%', x + w - 18, yy, 16, COLORS.bright, { a: 'right' });
+    });
+  });
+
+  // temperatures and load as tall columns, with the trip points and the range of the last 90 s
+  roomPart(c, 3, 'HEAT AND COOLING', '炉温', L.heat, '°C  //  %', (x, y, w, h) => {
+    const T = lane('p-cpu', 'TEMP'), U = lane('p-gpu', 'TEMP'), F = lane('p-gpu', 'FAN'), cols = [['CPU', T, '°'], ['GPU', U, '°'], ['FAN', F, '%']];
+    if (d.io.nvme_temp != null) cols.splice(2, 0, ['NVME', { data: [d.io.nvme_temp], top: 100, dec: 0 }, '°']);
+    const st = (w - 50) / cols.length, y0 = y + 66, y1 = y + h - 46, Y = v => y1 - clamp01(v / 100) * (y1 - y0);
+    c.textAlign = 'right';
+    for (let v = 0; v <= 100; v += 20) { c.fillStyle = rgba(COLORS.line, .22); c.fillRect(x + 44, Math.round(Y(v)), w - 60, 1); txt(c, String(v), x + 36, Y(v) + 5, 14, COLORS.note, { a: 'right' }); }
+    cols.forEach(([n, ch, u], i) => {
+      const cx = x + 46 + st * (i + .5), v = cur(ch), lim = ch.limits, col = levelColor(v, lim) || mako, bw = 34;
+      txt(c, v == null ? '--' : v.toFixed(0) + u, cx, y + 44, 38, levelColor(v, lim) || COLORS.bright, { w: 700, a: 'center' });
+      txt(c, n, cx, y1 + 26, 17, COLORS.label, { a: 'center' });
+      c.fillStyle = '#0c0606'; c.fillRect(cx - bw / 2, y0, bw, y1 - y0);
+      if (v != null) {
+        const gy = Y(v), gr = c.createLinearGradient(0, gy, 0, y1); gr.addColorStop(0, col); gr.addColorStop(1, rgba(col, .12)); c.fillStyle = gr; c.fillRect(cx - bw / 2 + 3, gy, bw - 6, y1 - gy);
+        c.fillStyle = COLORS.bright; c.fillRect(cx - bw / 2 + 3, gy - 1, bw - 6, 2);
+        c.fillStyle = 'rgba(10,4,5,.75)'; for (let s = y1 - 5; s > gy; s -= 5) c.fillRect(cx - bw / 2 + 3, s, bw - 6, 1);
+      }
+      c.strokeStyle = rgba(gold, .5); c.lineWidth = 1; c.strokeRect(cx - bw / 2 + .5, y0 + .5, bw - 1, y1 - y0 - 1);
+      c.strokeStyle = rgba(COLORS.line, .7); c.beginPath(); for (let t = 0; t <= 100; t += 5) { const e = t % 20 ? 4 : 8; c.moveTo(cx + bw / 2 + 2, Math.round(Y(t)) + .5); c.lineTo(cx + bw / 2 + 2 + e, Math.round(Y(t)) + .5); } c.stroke();
+      if (lim) [[gold, 'HI'], [red, 'TRIP']].forEach(([k, s], j) => { const ly = Y(lim[j]); c.fillStyle = k; c.fillRect(cx - bw / 2 - 5, ly - 1, bw + 10, 2); txt(c, `${s} ${lim[j]}`, cx + bw / 2 + 9, ly + 4, 12, k); });
+      const seen = ch.data.filter(a => a != null);
+      if (seen.length > 1) { const lo = Y(Math.min(...seen)), hi = Y(Math.max(...seen)); c.fillStyle = COLORS.bright; c.fillRect(cx - bw / 2 - 8, hi - 1, 2, Math.max(3, lo - hi + 2)); }
+    });
+  });
+
+  // annunciator: dark is good. A lamp lights while its condition holds, and flashes while it is new
+  roomPart(c, 4, 'ANNUNCIATOR', '警報盤', L.ann, `${Object.values(room.lit).filter(v => v.s > 1).length} ACTIVE`, (x, y, w, h) => {
+    const lamps = annunciator(d), nx = 4, ny = lamps.length / 4, gw = (w - 28) / nx, gh = (h - 22) / ny, blink = Date.now() % 1000 < 500;
+    lamps.forEach(([a, b, s], i) => {
+      const key = a + b, was = room.lit[key]; if (!was || was.s !== s) room.lit[key] = { s, at: was ? Date.now() : 0 };
+      const fresh = Date.now() - room.lit[key].at < 8000, X = x + 14 + (i % nx) * gw, Y = y + 12 + Math.floor(i / nx) * gh, sweep = room.surge > 0 && Math.abs(i / lamps.length - room.shock) < .12;
+      const on = s ? !(fresh && s > 1 && !blink) : sweep, col = s === 3 ? red : s === 2 || sweep ? gold : mako;
+      c.fillStyle = on ? (s > 1 ? rgba(col, .88) : rgba(col, .13)) : 'rgba(255,240,220,.025)'; c.fillRect(X, Y, gw - 7, gh - 7);
+      c.lineWidth = 1; c.strokeStyle = on ? rgba(col, .9) : rgba(COLORS.line, .35); c.strokeRect(X + .5, Y + .5, gw - 8, gh - 8);
+      const ink = on ? (s > 1 ? '#140606' : col) : rgba(COLORS.note, .62), mx = X + (gw - 7) / 2, my = Y + (gh - 7) / 2;
+      txt(c, a, mx, my - 2, 16, ink, { w: 700, a: 'center' }); txt(c, b, mx, my + 15, 14, ink, { a: 'center' });
+    });
+  });
+
+  // where it all goes: network in and out, memory, and every disk as a tank
+  roomPart(c, 5, 'DISTRIBUTION', '配給', L.flow, `${d.net.iface.toUpperCase()}`, (x, y, w, h) => {
+    const disks = d.disks.slice(0, 4), tanks = [{ n: 'MEMORY', pct: d.mem.pct, sub: gib(d.mem.used) + ' GiB', ok: true, lim: CONFIG.warn.mem }, ...disks.map(k => ({ n: k.mount === '/' ? 'ROOT' : k.mount.split('/').pop().toUpperCase(), pct: k.pct, sub: k.ok ? fmtSize(k.total - k.used) + ' FREE' : 'NO LINK', ok: k.ok, lim: CONFIG.warn.disk }))];
+    const main = y + 84, st = (w - 36) / tanks.length, ty = y + 114, th = h - 114 - 46;
+    const pipe = (key, pts, rate, rev) => {
+      c.lineJoin = 'miter'; const p = polyPath(pts, false), k = rate > 500 ? clamp01(Math.log10(rate / 100) / 5.5) : 0;
+      c.strokeStyle = rgba(gold, .5); c.lineWidth = 9; c.stroke(p); c.strokeStyle = '#120808'; c.lineWidth = 7; c.stroke(p);
+      room.flow[key] = (room.flow[key] || 0) + dt * (4 + k * 90) * (rev ? -1 : 1);
+      c.strokeStyle = k ? rgba(mako, .35 + k * .65) : rgba(COLORS.line, .35); c.lineWidth = 3; c.setLineDash([10, 8]); c.lineDashOffset = -room.flow[key]; c.stroke(p); c.setLineDash([]);
+    };
+    const io = d.io.read + d.io.write, right = x + 18 + st * (tanks.length - .5);
+    pipe('down', [[x + 16, main - 12], [right, main - 12]], d.net.down); pipe('up', [[x + 16, main + 8], [right, main + 8]], d.net.up, true);
+    [['DOWN', d.net.down], ['UP', d.net.up], ['READ', d.io.read], ['WRITE', d.io.write]].forEach(([n, v], i) => {
+      const px = x + 18 + i * (w - 36) / 4; txt(c, n, px, y + 26, 14, COLORS.label); const [a, u] = rateParts(v); txt(c, a, px, y + 56, 30, v > 1e5 ? mako : COLORS.bright, { w: 700 }); const vw = c.measureText(a).width; txt(c, u, px + vw + 5, y + 56, 14, COLORS.note);
+    });
+    tanks.forEach((t, i) => {
+      const cx = x + 18 + st * (i + .5), bw = Math.min(84, st - 22), X = cx - bw / 2, col = !t.ok ? red : t.pct >= t.lim[1] ? red : t.pct >= t.lim[0] ? gold : mako;
+      pipe('t' + i, [[cx, main + 13], [cx, ty]], i ? io : d.net.down + d.net.up);
+      c.fillStyle = '#0c0606'; c.fillRect(X, ty, bw, th);
+      const lh = (th - 4) * clamp01((t.ok ? t.pct : 0) / 100), gr = c.createLinearGradient(0, ty + th - lh, 0, ty + th); gr.addColorStop(0, rgba(col, .62)); gr.addColorStop(1, rgba(col, .12));
+      c.fillStyle = gr; c.fillRect(X + 2, ty + th - 2 - lh, bw - 4, lh); c.fillStyle = col; c.fillRect(X + 2, ty + th - 2 - lh, bw - 4, 1.5);
+      c.strokeStyle = rgba(gold, .6); c.lineWidth = 1; c.strokeRect(X + .5, ty + .5, bw - 1, th - 1);
+      c.strokeStyle = rgba(gold, .4); c.beginPath(); for (let k = 1; k < 10; k++) { const yy = Math.round(ty + th * k / 10) + .5; c.moveTo(X, yy); c.lineTo(X + (k === 5 ? 9 : 5), yy); } c.stroke();
+      txt(c, t.ok ? t.pct.toFixed(0) + '%' : '--', cx, ty + th / 2 + 9, 26, COLORS.bright, { w: 700, a: 'center' });
+      txt(c, t.n, cx, ty + th + 18, 15, COLORS.bright, { a: 'center', max: st - 6 }); txt(c, t.sub, cx, ty + th + 35, 13, COLORS.note, { a: 'center', max: st - 6 });
+    });
+  });
+
+  roomPart(c, 6, 'OPERATIONS LOG', '運転記録', L.log, d.host.toUpperCase(), (x, y, w, h) => {
+    const n = Math.floor((h - 18) / 25);
+    room.log.slice(-n).forEach((l, i, all) => {
+      const yy = y + 26 + i * 25, a = .5 + .5 * (i + 1) / all.length, typed = Math.ceil((Date.now() - l.at) / 22);
+      txt(c, l.time, x + 18, yy, 15, rgba(COLORS.note, a)); c.fillStyle = [mako, mako, gold, red][l.s]; c.globalAlpha = a; c.fillRect(x + 86, yy - 11, 3, 13); c.globalAlpha = 1;
+      txt(c, l.tag, x + 98, yy, 15, rgba(COLORS.yellow, a), { w: 700 }); txt(c, l.text.slice(0, typed), x + 186, yy, 17, rgba(COLORS.bright, a), { max: w - 204 });
+    });
+  });
+}
+
+/* [line 1, line 2, state]: 0 off, 1 normal and shown, 2 high, 3 trip */
+function annunciator(d) {
+  const g = gpuOf(d), lv = (v, lim) => v == null ? 0 : v >= lim[1] ? 3 : v >= lim[0] ? 2 : 0, W = CONFIG.warn;
+  const nas = d.disks.filter(k => k.net), disk = Math.max(0, ...d.disks.map(k => k.ok ? k.pct : 0));
+  return [
+    ['CPU LOAD', 'HIGH', lv(d.cpu.total, W.cpu)], ['CPU TEMP', 'HIGH', lv(d.cpu.temp, W.cpuTemp)], ['RUN QUEUE', 'OVER THREADS', d.cpu.load[0] > d.cpu.threads ? 2 : 0], ['MEMORY', 'HIGH', lv(d.mem.pct, W.mem)],
+    ['GPU LOAD', 'HIGH', lv(g.util, W.gpu)], ['GPU TEMP', 'HIGH', lv(g.temp, W.gpuTemp)], ['GPU DRAW', 'NEAR LIMIT', g.power > g.power_limit * .9 ? 2 : 0], ['VRAM', 'HIGH', lv(g.mem_used / g.mem_total * 100, W.vram)],
+    ['DISK SPACE', 'LOW', lv(disk, W.disk)], ['DISK', 'BUSY', d.io.read + d.io.write > 5e7 ? 2 : 0], ['SWAP', 'IN USE', d.mem.swap_pct >= 5 ? 2 : 0], ['NET SHARE', nas.length ? nas.every(k => k.ok) ? 'CONNECTED' : 'LOST' : 'NONE', nas.length ? nas.every(k => k.ok) ? 1 : 3 : 0],
+    ['NETWORK', 'TRAFFIC', d.net.down + d.net.up > 1e6 ? 1 : 0], ['FIREWALL', d.ice ? 'UP' : 'DOWN', d.ice ? 1 : 3], ['FANS', 'OVER 70%', g.fan > 70 ? 2 : 0], ['SENSORS', 'LIVE', 1],
+  ];
+}
+
+/* the log: things that really happened on this machine, as they happen */
+function roomLog(tag, text, s = 0) { const D = new Date(); room.log.push({ time: [D.getHours(), D.getMinutes(), D.getSeconds()].map(pad).join(':'), tag, text, s, at: Date.now() }); if (room.log.length > 30) room.log.shift(); }
+function roomSample(d) {
+  const S = room.seen, now = Date.now(), g = gpuOf(d), top = d.procs.cpu[0];
+  const say = (key, gap, tag, text, s) => { if (now - (S['@' + key] || 0) < gap * 1000) return; S['@' + key] = now; roomLog(tag, text, s); };
+  if (!S.init) {
+    S.init = 1;
+    roomLog('SYSTEM', `up ${fmtUptime(d.uptime)}, ${d.cpu.threads} channels on line`); if (g.name) roomLog('GPU', `${g.name.replace('NVIDIA GeForce ', '')}, limit ${(g.power_limit || 0).toFixed(0)} W`);
+    for (const k of d.disks) if (k.ok) roomLog('STORAGE', `${k.mount}  ${fmtSize(k.total - k.used)} free`, k.pct >= CONFIG.warn.disk[1] ? 3 : k.pct >= CONFIG.warn.disk[0] ? 2 : 0);
+  }
+  if (top && top.name !== S.top) { if (S.top) say('top', 12, 'LOAD', `${top.name} now leads at ${top.pct.toFixed(1)}%`); S.top = top.name; }
+  const edge = (key, v, hi, lo, on, off) => { if (!S[key] && v >= hi) { S[key] = 1; say(key, 10, ...on); } else if (S[key] && v < lo) { S[key] = 0; say(key, 4, ...off); } };
+  edge('dn', d.net.down, 1e6, 2e5, ['NETWORK', `download at ${fmtRate(d.net.down)}`, 1], ['NETWORK', 'download finished']);
+  edge('wr', d.io.write, 5e6, 5e5, ['DISK', `writing at ${fmtRate(d.io.write)}`, 1], ['DISK', 'writes settled']);
+  edge('rd', d.io.read, 1e7, 1e6, ['DISK', `reading at ${fmtRate(d.io.read)}`, 1], ['DISK', 'reads settled']);
+  edge('gp', g.util || 0, 60, 30, ['GPU', `load up to ${g.util}%, ${(g.power || 0).toFixed(0)} W`, 1], ['GPU', `load back to ${g.util}%`]);
+  const i = d.cpu.per.findIndex(v => v >= 70); if (i >= 0) say('thr', 15, 'CORE', `channel ${pad(i)} at ${d.cpu.per[i].toFixed(0)}%`, 1);
+  for (const [n, ch, u] of [['CPU TEMP', lane('p-cpu', 'TEMP'), '°C'], ['GPU DRAW', lane('p-gpu', 'POWER'), ' W']]) { const v = ch.data[ch.data.length - 1]; if (v != null && ch.data.length > 20 && v === ch.max && v > ch.avg * 1.12) say(n, 25, n.split(' ')[0], `${n.split(' ')[1].toLowerCase()} peak ${v.toFixed(1)}${u}`, 1); }
+  const L = lane('p-cpu', 'LOAD'); if (L.avg != null) say('sum', 45, 'REPORT', `90 s average  CPU ${L.avg.toFixed(1)}%  GPU ${(lane('p-gpu', 'CORE').avg || 0).toFixed(0)}%`);
+}
+
+function roomFrame() {
+  if (!built || !lastStats) return;
+  const now = performance.now(), dt = Math.min(.2, (now - room.last) / 1000); room.last = now;
+  if (room.seen.ts !== sampledTs) { room.seen.ts = sampledTs; roomSample(lastStats); }
+  // each room has a set piece, every couple of minutes: a surge, a full sweep, a fire mission, turbulence, a wall of ICE
+  if (Date.now() >= room.nextSurge) { room.surgeAt = now; room.nextSurge = Date.now() + rnd(100, 200) * 1000; }
+  const s = room.surgeAt ? (now - room.surgeAt) / (ROOMS[room.name].show || 7000) : 1;
+  room.phase = Math.min(1, s);
+  room.surge = s < 1 ? Math.sin(Math.PI * Math.sqrt(s)) ** 1.5 : 0; room.shock = s < 1 ? frac(s * 3) * 1.2 : -1;
+  const R = ROOMS[room.name], L = R.layout(), [x, y, w, h] = L.core, c = roomFit(room.core, x, y, w, h);
+  c.clearRect(0, 0, w, h);
+  if (heatHist.length) R.core(c, w, h, now, dt);
+  room.backDt = (room.backDt || 0) + dt;
+  if (room.beat++ % 3 === 0 || room.closing) { R.back(roomFit(room.back, 0, 0, L.W, L.H), now, room.backDt, lastStats); room.backDt = 0; }
+}
+
+/* ---- shared by the rooms */
+const last = L => L.data[L.data.length - 1];
+const slideNow = now => clamp01((now - sampledAt) / CONFIG.pollMs);
+const leaseLeft = () => { const s = corp.state ? Math.max(0, corp.state.until - Date.now()) / 1000 : 0; return `${Math.floor(s / 60)}:${pad(Math.floor(s % 60))}`; };
+const hashOf = s => { let h = 7; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) % 99991; return h; };
+const lastName = m => m === '/' ? 'ROOT' : m.split('/').pop().toUpperCase();
+/* a clock whose digits stand still; right-aligned at x */
+function roomClock(c, x, y, px, col, o = {}) {
+  const D = new Date(), t = [D.getHours(), D.getMinutes(), D.getSeconds()].map(pad).join(':');
+  c.font = `${o.w || 700} ${px}px ${o.f || 'Rajdhani'}`;
+  const dw = c.measureText('0').width;
+  for (const ch of [...t].reverse()) { const w = ch === ':' ? dw * .45 : dw; x -= w; txt(c, ch, x + w / 2, y, px, col, { w: o.w || 700, f: o.f, a: 'center' }); }
+  return x;
+}
+const dateText = () => { const D = new Date(); return `${DAYS[D.getDay()]}  ${D.getFullYear()}.${pad(D.getMonth() + 1)}.${pad(D.getDate())}`; };
+/* run draw() clipped to how far part i has opened: from its middle line, or from the left */
+function opening(c, i, [x, y, w, h], col, draw, side) {
+  const q = partOpen(i); if (q <= 0) return;
+  c.save(); c.beginPath();
+  if (side) c.rect(x - 4, y - 14, (w + 8) * q, h + 28); else c.rect(x - 4, y + h / 2 - (h / 2 + 14) * q, w + 8, (h + 28) * q);
+  c.clip(); draw(x, y, w, h); c.restore();
+  if (q < 1) { c.fillStyle = col; if (side) c.fillRect(x + w * q, y, 2, h); else { c.fillRect(x, y + h / 2 - h / 2 * q, w, 2); c.fillRect(x, y + h / 2 + h / 2 * q, w, 2); } }
+}
+/* one of the dash's traces, with its name above and its reading beside it */
+function roomTrace(c, ch, name, u, x, y, w, h, slide, o = {}) {
+  const V = Object.create(ch), val = o.val || 86, G = { x0: x + 34, x1: x + w - val - 18, gauge: x + w - val - 10 }; V.y = y + 20; V.h = h - 26;
+  txt(c, name, G.x0, y + 14, 15, COLORS.label); drawLane(c, V, G, slide);
+  const v = last(ch), vx = x + w - val + 6;
+  if (ch.rate) { const [a, b] = rateParts(v); txt(c, a, vx, y + 44, 28, COLORS.bright, { w: 700 }); txt(c, b, vx, y + 60, 13, COLORS.note); return; }
+  txt(c, v == null ? '--' : v.toFixed(ch.dec), vx, y + 44, 28, levelColor(v, ch.limits) || COLORS.bright, { w: 700 });
+  if (ch.avg != null) txt(c, `${u}  PK ${ch.max.toFixed(ch.dec)}`, vx, y + 60, 13, COLORS.note);
+}
+/* the busiest processes, those of one name as one */
+function busiest(n) {
+  const by = new Map();
+  for (const p of lastStats.procs.cpu) { const q = by.get(p.name); if (q) q.pct += p.pct; else by.set(p.name, { ...p }); }
+  return [...by.values()].sort((a, b) => b.pct - a.pct).slice(0, n);
+}
+const rssOf = name => lastStats.procs.mem.reduce((a, p) => p.name === name ? a + p.rss : a, 0);
+const procLevel = v => Math.log1p(v * 6) / Math.log1p(600);
+
+/* ---- Arasaka: counterintelligence. White on black with one red, everything ruled and quiet. Every thread is a
+   channel with its own line, and the sweep passes over all of them; the busiest processes have files. */
+const araRed = '#FF1F35';
+function araLayout() {
+  const W = innerWidth / stageScale, H = innerHeight / stageScale, b = H - CONFIG.reserveBottom - 8, x = 150, right = 430, low = 232, top = 124, w = W - 30 - x;
+  return { W, H, band: [0, 0, 118, H], head: [x, 22, w, 78], core: [x, top, w - right - 26, b - top - low - 26], files: [W - 30 - right, top, right, b - top - low - 26], net: [x, b - low, w * .46, low], flags: [x + w * .46 + 26, b - low, w * .19, low], log: [x + w * .65 + 52, b - low, w * .35 - 52, low] };
+}
+function araPart(c, i, title, jp, r, note, draw) {
+  opening(c, i, r, araRed, (x, y, w, h) => {
+    c.fillStyle = 'rgba(255,255,255,.018)'; c.fillRect(x, y, w, h);
+    c.fillStyle = 'rgba(232,237,242,.5)'; c.fillRect(x, y, w, 1); c.fillStyle = araRed; c.fillRect(x, y, 56, 4);
+    txt(c, title, x, y + 27, 17, COLORS.bright, { w: 700, sp: 3 }); const tw = [...title].reduce((a, ch) => a + c.measureText(ch).width + 3, 0);
+    txt(c, jp, x + tw + 10, y + 26, 14, araRed, { w: 700, f: '"Noto Sans CJK JP"' });
+    if (note) txt(c, note, x + w, y + 26, 15, COLORS.note, { a: 'right' });
+    draw(x, y + 38, w, h - 38);
+  }, true);
+}
+function araCore(c, w, h, now, dt) {
+  const q = partOpen(1); if (q <= 0) return;
+  const slide = slideNow(now), n = heatHist[0].length, top = 142, bot = h - 40, gap = (bot - top) / (n - 1), x0 = 74, x1 = w - 84, N = SPAN;
+  const beat = frac(now / 11000), sx = x0 + (x1 - x0) * smooth(clamp01(beat / .7)), lit = beat < .7, sum = Array.from({ length: n }, (_, t) => heatHist.slice(-10).reduce((a, s) => a + s[t], 0)), lead = sum.indexOf(Math.max(...sum));
+  c.save(); c.beginPath(); c.rect(0, 38, w * q, h - 38); c.clip(); c.lineJoin = 'round';
+  c.font = numeral(13); c.textAlign = 'center'; c.fillStyle = COLORS.note;
+  for (let s = 0; s <= 90; s += 15) { const x = x1 - (x1 - x0) * s / 90; c.fillStyle = 'rgba(232,237,242,.07)'; c.fillRect(Math.round(x), 52, 1, bot - 46); txt(c, s ? `-${s} s` : 'NOW', x, h - 8, 13, COLORS.note, { a: 'center' }); }
+  for (let i = 0; i < n; i++) {
+    const y = top + i * gap, hot = lead === i, amp = Math.min(gap * 3, 100), line = new Path2D(), pts = [];
+    for (let j = 0; j < N; j++) { const s = heatHist[heatHist.length - N + j]; pts.push(s ? heatLevel(s[i]) : null); }
+    const floor = Math.min(...pts.filter(v => v != null)); pts.forEach((v, j) => { pts[j] = v == null ? 0 : (v - floor) * 1.15; });     // each from its own quietest moment
+    const X = j => x0 + (x1 - x0) * (j + 1 - slide) / (N - 1), Y = v => y - v * amp;
+    line.moveTo(x0, Y(pts[0]));
+    for (let j = 1; j < N; j++) { const a = X(j - 1), b = X(j), m = (a + b) / 2; line.bezierCurveTo(m, Y(pts[j - 1]), m, Y(pts[j]), b, Y(pts[j])); }
+    const body = new Path2D(line); body.lineTo(X(N - 1), y + 3); body.lineTo(x0, y + 3); body.closePath();
+    c.save(); c.beginPath(); c.rect(x0, 0, x1 - x0, h); c.clip();
+    const g = c.createLinearGradient(0, y - amp, 0, y); g.addColorStop(0, hot ? '#4a0813' : '#15090d'); g.addColorStop(1, '#070103'); c.fillStyle = g; c.fill(body);
+    c.strokeStyle = hot ? araRed : `rgba(232,237,242,${.38 + .5 * (i + 1) / n})`; c.lineWidth = hot ? 2 : 1.25; c.stroke(line);
+    if (lit || room.surge) {     // where the sweep has just been, the line burns red
+      c.beginPath(); c.rect(room.surge ? x0 : sx - 110, 0, room.surge ? x1 - x0 : 110, h); c.clip(); const f = c.createLinearGradient(sx - 110, 0, sx, 0); f.addColorStop(0, rgba(araRed, 0)); f.addColorStop(1, araRed);
+      c.globalAlpha = room.surge || 1; c.strokeStyle = room.surge ? araRed : f; c.lineWidth = 2; c.stroke(line);
+    }
+    c.restore();
+    const v = pts[N - 1], pct = heatHist[heatHist.length - 1][i];
+    txt(c, 'CH ' + pad(i), 0, y + 1, 16, hot ? araRed : COLORS.label, { w: 700 });
+    txt(c, pct.toFixed(0) + '%', w - 4, y + 1, 18, hot ? araRed : COLORS.bright, { w: 700, a: 'right' });
+    c.fillStyle = hot ? araRed : COLORS.bright; c.fillRect(x1 + 4, Y(v) - 2, 5, 5);
+    // each subject's highest point is boxed as the sweep goes over it, all at once in a full sweep
+    let m = 0; pts.forEach((p, j) => { if (p > pts[m]) m = j; });
+    const mx = X(m), near = lit ? Math.max(0, 1 - Math.abs(sx - mx - 60) / 130) : 0, on = Math.max(near, room.surge);
+    if (pts[m] > .03 && on > .05 && mx > x0 + 20) {
+      const yy = Y(pts[m]), s = 10 + (1 - on) * 14; c.globalAlpha = on; c.strokeStyle = araRed; c.lineWidth = 1.5; c.beginPath();
+      for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { c.moveTo(mx + a * s, yy + b * s * .5); c.lineTo(mx + a * s, yy + b * s); c.lineTo(mx + a * s * .5, yy + b * s); } c.stroke();
+      const pv = (heatHist[heatHist.length - N + m] || [])[i] || 0; txt(c, `${pv.toFixed(0)}%  -${Math.round((N - 1 - m))} s`, mx + s + 6, yy - 4, 14, COLORS.bright, { w: 700 }); c.globalAlpha = 1;
+    }
+  }
+  if (lit) { const g = c.createLinearGradient(sx - 90, 0, sx, 0); g.addColorStop(0, rgba(araRed, 0)); g.addColorStop(1, rgba(araRed, .16)); c.fillStyle = g; c.fillRect(Math.max(x0, sx - 90), 52, Math.min(90, sx - x0), bot - 46); c.fillStyle = araRed; c.fillRect(sx, 46, 1.5, bot - 40); }
+  c.restore();
+}
+function araBack(c, now, dt, d) {
+  const L = araLayout(), red = araRed, slide = slideNow(now);
+  c.fillStyle = COLORS.bg; c.fillRect(0, 0, L.W, L.H);
+  // the red band down the left side
+  const q = partOpen(0); c.fillStyle = '#C20F23'; c.fillRect(0, 0, L.band[2], L.H * q); c.fillStyle = '#fff'; c.fillRect(L.band[2] + 5, 0, 1, L.H * q);
+  if (q > .9) {
+    if (room.logo.complete && room.logo.naturalWidth) c.drawImage(room.logo, 18, 24, 82, 82);
+    txt(c, '荒', 59, 220, 78, '#fff', { w: 700, a: 'center', f: '"Noto Serif CJK JP"' }); txt(c, '坂', 59, 308, 78, '#fff', { w: 700, a: 'center', f: '"Noto Serif CJK JP"' });
+    c.save(); c.translate(80, L.H - CONFIG.reserveBottom - 14); c.rotate(-Math.PI / 2); txt(c, 'ARASAKA', 0, 0, 64, '#fff', { w: 700, sp: 12 }); c.restore();
+  }
+  let [x, y, w] = L.head;
+  c.save(); c.globalAlpha = q;
+  txt(c, 'COUNTERINTELLIGENCE', x, y + 44, 52, COLORS.bright, { w: 700, sp: 5 });
+  txt(c, `SUBJECT  ${d.user.toUpperCase()} @ ${d.host.toUpperCase()}`, x + 2, y + 74, 19, red, { w: 700, sp: 3 }); txt(c, `LEASE ENDS IN ${leaseLeft()}`, x + 480, y + 74, 19, COLORS.label, { sp: 2 });
+  roomClock(c, x + w, y + 54, 70, COLORS.bright); txt(c, dateText(), x + w, y + 78, 18, COLORS.label, { a: 'right' });
+  c.restore();
+  araPart(c, 1, 'CHANNEL WATCH', '監視', L.core, room.surge > .05 ? 'FULL SWEEP' : `${d.cpu.threads} THREADS  //  90 S, LOG SCALE`, () => {});
+  araPart(c, 2, 'OPEN FILES', '身上調書', L.files, 'BUSIEST PROCESSES', (x, y, w, h) => {
+    const st = h / Math.max(3, busiest(4).length);
+    busiest(4).forEach((p, i) => {
+      const Y = y + i * st, H = st - 10, rss = rssOf(p.name), seen = procHist.filter(s => s[p.name]).length;
+      c.fillStyle = i ? 'rgba(255,255,255,.035)' : rgba(red, .16); c.fillRect(x, Y, w, H); c.fillStyle = i ? 'rgba(232,237,242,.45)' : red; c.fillRect(x, Y, 4, H);
+      txt(c, p.name, x + 18, Y + 30, 25, COLORS.bright, { w: 700, max: w - 130 }); txt(c, p.pct.toFixed(1) + '%', x + w - 14, Y + 32, 30, i ? COLORS.bright : red, { w: 700, a: 'right' });
+      [['PID', p.pid], ['MEMORY', rss ? fmtSize(rss) : '--'], ['SEEN', `${seen} S`]].forEach(([a, b], k) => { txt(c, a, x + 18 + k * 98, Y + 52, 13, COLORS.note); txt(c, String(b), x + 18 + k * 98, Y + 70, 17, COLORS.label); });
+      // its last 90 s
+      const bx = x + 18, bw = (w - 32) / SPAN, by = Y + H - 8, bh = Math.max(8, H - 88);
+      for (let j = 0; j < SPAN; j++) { const s = procHist[procHist.length - SPAN + j], v = s ? procLevel(s[p.name] || 0) : 0; c.fillStyle = v ? (i ? 'rgba(232,237,242,.75)' : red) : 'rgba(232,237,242,.14)'; const k = Math.max(1, v * bh); c.fillRect(bx + j * bw, by - k, Math.max(1, bw - 1), k); }
+    });
+  });
+  araPart(c, 3, 'INTERCEPT', '通信傍受', L.net, `${d.net.iface}  ${d.net.ip || 'NO LINK'}`, (x, y, w, h) => {
+    const A = lane('p-net', 'DOWN'), B = lane('p-net', 'UP'), mid = y + h / 2, bw = (w - 130) / SPAN, lv = v => v ? clamp01(Math.log10(1 + v / 300) / 4.6) : 0;
+    for (let j = 0; j < SPAN; j++) {
+      const a = lv(A.data[A.data.length - SPAN + j]), b = lv(B.data[B.data.length - SPAN + j]), X = x + (j + 1 - slide) * bw; if (X < x - 1) continue;
+      c.fillStyle = a > .75 ? red : `rgba(232,237,242,${.3 + a * .7})`; c.fillRect(X, mid - 2 - a * (h / 2 - 6), bw - 1.5, a * (h / 2 - 6) + 1); c.fillStyle = rgba(red, .3 + b * .7); c.fillRect(X, mid + 2, bw - 1.5, b * (h / 2 - 6) + 1);
+    }
+    c.fillStyle = 'rgba(232,237,242,.4)'; c.fillRect(x, mid, w - 130, 1);
+    [['IN', d.net.down, mid - h / 4], ['OUT', d.net.up, mid + h / 4]].forEach(([n, v, Y], i) => { const [a, u] = rateParts(v); txt(c, n, x + w - 112, Y - 18, 14, i ? red : COLORS.label, { w: 700 }); txt(c, a, x + w - 112, Y + 14, 32, COLORS.bright, { w: 700 }); txt(c, u, x + w - 112, Y + 32, 14, COLORS.note); });
+  });
+  araPart(c, 4, 'FLAGS', '警告', L.flags, '', (x, y, w, h) => {
+    const on = annunciator(d).filter(a => a[2] > 1);
+    txt(c, String(on.length), x - 2, y + 86, 104, on.length ? red : COLORS.bright, { w: 700 });
+    if (!on.length) { txt(c, 'NOTHING OUT OF', x, y + 126, 18, COLORS.label); txt(c, 'BOUNDS', x, y + 148, 18, COLORS.label); }
+    on.slice(0, 3).forEach((a, i) => { c.fillStyle = a[2] > 2 ? red : COLORS.trip; c.fillRect(x, y + 112 + i * 25, 4, 16); txt(c, `${a[0]} ${a[1]}`, x + 12, y + 126 + i * 25, 17, COLORS.bright, { w: 700, max: w - 14 }); });
+    txt(c, `CPU ${d.cpu.temp == null ? '--' : d.cpu.temp.toFixed(0)}°   GPU ${gpuOf(d).temp ?? '--'}°`, x, y + h - 2, 17, COLORS.note);
+  });
+  araPart(c, 5, 'RECORD', '記録', L.log, '', (x, y, w, h) => {
+    const n = Math.floor(h / 26); room.log.slice(-n).reverse().forEach((l, i) => {
+      const Y = y + 20 + i * 26, a = 1 - i / n * .6, s = l.text.slice(0, Math.ceil((Date.now() - l.at) / 22));
+      txt(c, l.time, x, Y, 15, rgba(COLORS.note, a)); txt(c, l.tag, x + 72, Y, 15, l.s > 1 ? red : rgba(COLORS.label, a), { w: 700 }); txt(c, s, x + 156, Y, 17, rgba(COLORS.bright, a), { max: w - 158 });
+    });
+  });
+}
+
+/* ---- Militech: fire control. The threads' last 45 s as terrain, drawn in contour lines, with the busiest
+   processes as tracks over it. Their places on the map are made up; how high they fly is their CPU share. */
+const milGrid = { ts: 0, segs: null, ground: null };
+function milLayout() {
+  const W = innerWidth / stageScale, H = innerHeight / stageScale, b = H - CONFIG.reserveBottom - 8, right = 500, low = 178, top = 104;
+  const mh = b - top - low - 18;
+  return { W, H, head: [30, 18, W - 60, 70], core: [30, top, W - 60 - right - 18, mh], tracks: [W - 30 - right, top, right, 232], units: [W - 30 - right, top + 250, right, mh - 250], charts: [30, b - low, W - 60 - right - 18, low], log: [W - 30 - right, b - low, right, low] };
+}
+function milPart(c, i, title, r, note, draw) {
+  opening(c, i, r, COLORS.yellow, (x, y, w, h) => {
+    c.fillStyle = 'rgba(20,26,12,.5)'; c.fillRect(x, y, w, h);
+    c.strokeStyle = rgba(COLORS.cyan, .18); c.lineWidth = 1; c.strokeRect(x + .5, y + .5, w - 1, h - 1);
+    c.strokeStyle = COLORS.yellow; c.lineWidth = 2; c.beginPath();       // corner brackets
+    for (const [a, b, p, q] of [[x + 1, y + 1, 1, 1], [x + w - 1, y + 1, -1, 1], [x + w - 1, y + h - 1, -1, -1], [x + 1, y + h - 1, 1, -1]]) { c.moveTo(a + p * 18, b); c.lineTo(a, b); c.lineTo(a, b + q * 18); } c.stroke();
+    c.font = '700 16px Rajdhani'; const tw = [...title].reduce((a, ch) => a + c.measureText(ch).width + 2, 0);
+    c.fillStyle = COLORS.yellow; c.beginPath(); c.moveTo(x + 24, y); c.lineTo(x + 48 + tw, y); c.lineTo(x + 38 + tw, y + 23); c.lineTo(x + 24, y + 23); c.fill(); txt(c, title, x + 32, y + 17, 16, '#0a0d05', { w: 700, sp: 2 });
+    if (note) txt(c, note, x + w - 24, y + 18, 15, COLORS.note, { a: 'right' });
+    draw(x, y + 30, w, h - 30);
+  });
+}
+/* the terrain, as contour segments in map units; made again for each new sample and slid along in between */
+function milTerrain() {
+  if (milGrid.ts === sampledTs && milGrid.n === heatHist.length) return;
+  const n = heatHist[0].length, up = Math.max(2, Math.round(48 / n)), nx = n * up, ny = CORE_T + 1; let f = [];
+  for (let j = 0; j <= ny; j++) { const s = heatHist[Math.max(0, heatHist.length - 1 - j)], row = new Float32Array(nx + 1); for (let i = 0; i <= nx; i++) { const t = Math.min(n - 1, i / up * (n - 1) / n), k = Math.floor(t), e = smooth(t - k); row[i] = heatLevel(s[k]) * (1 - e) + heatLevel(s[Math.min(n - 1, k + 1)]) * e; } f.push(row); }
+  for (let pass = 0; pass < 2; pass++) f = f.map((r, j) => { const a = f[Math.max(0, j - 1)], b = f[Math.min(ny, j + 1)]; return r.map((v, i) => (v * 2 + a[i] + b[i] + r[Math.max(0, i - 1)] + r[Math.min(nx, i + 1)]) / 6); });
+  // heights above the lowest ground, at least this far from flat, so an idle machine has hills too
+  let min = 9, max = 0; for (const w of f) for (const v of w) { if (v < min) min = v; if (v > max) max = v; }
+  const span = Math.max(.22, max - min); f = f.map(w => w.map(v => (v - min) / span));
+  const segs = [];
+  for (let lv = 0; lv < 18; lv++) {
+    const L = .03 + lv * .054, out = [];
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const a = f[j][i], b = f[j][i + 1], d = f[j + 1][i], e = f[j + 1][i + 1], p = [];
+      if ((a > L) !== (b > L)) p.push(i + (L - a) / (b - a), j); if ((b > L) !== (e > L)) p.push(i + 1, j + (L - b) / (e - b));
+      if ((d > L) !== (e > L)) p.push(i + (L - d) / (e - d), j + 1); if ((a > L) !== (d > L)) p.push(i, j + (L - a) / (d - a));
+      if (p.length >= 4) out.push(p[0] / nx - .5, p[1] / CORE_T, p[2] / nx - .5, p[3] / CORE_T); if (p.length === 8) out.push(p[4] / nx - .5, p[5] / CORE_T, p[6] / nx - .5, p[7] / CORE_T);
+    }
+    segs.push([L, out]);
+  }
+  Object.assign(milGrid, { ts: sampledTs, n: heatHist.length, segs, f, nx });
+}
+function milCore(c, w, h, now, dt) {
+  const q = partOpen(1); if (q <= 0) return;
+  milTerrain();
+  const slide = slideNow(now), yaw = Math.sin(now / 24000) * .3, C = Math.cos(yaw), N = Math.sin(yaw), cx = w / 2, sl = (slide - 1) / CORE_T;
+  const P = (u, v, z) => { const a = u * 1.25, b = v - .5, X = a * C - b * N, D = 1.35 + a * N + b * C, k = 1 / D; return [cx + X * w * .98 * k, h * .06 + h * .74 * k - z * h * .3 * k, k]; };
+  c.save(); c.beginPath(); c.rect(4, 62, w - 8, h - 68); c.clip(); c.globalAlpha = q;
+  c.lineWidth = 1; c.strokeStyle = rgba(COLORS.cyan, .13); c.beginPath();
+  for (let i = 0; i <= 12; i++) { const a = P(i / 12 - .5, 0, 0), b = P(i / 12 - .5, 1, 0); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); }
+  for (let j = 0; j <= 9; j++) { const a = P(-.5, j / 9, 0), b = P(.5, j / 9, 0); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); } c.stroke();
+  const lo = rgbOf('#5f7d34'), mi = rgbOf(COLORS.cyan), hi = rgbOf(COLORS.yellow);
+  milGrid.segs.forEach(([L, s], i) => {
+    if (!s.length) return; const t = i / 17, m = t < .4 ? mix3(lo, mi, t / .4) : mix3(mi, hi, (t - .4) / .6); c.strokeStyle = rgbaOf(m, .5 + t * .5); c.lineWidth = i % 4 === 0 ? 1.8 : 1; c.beginPath();
+    for (let k = 0; k < s.length; k += 4) { const v0 = s[k + 1] + sl, v1 = s[k + 3] + sl; if (v0 < 0 || v1 < 0 || v0 > 1 || v1 > 1) continue; const a = P(s[k], v0, L), b = P(s[k + 2], v1, L); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); }
+    c.stroke();
+  });
+  // the tracks
+  const height = (u, v) => { const f = milGrid.f; return f[Math.round(clamp01(v) * CORE_T)][Math.round((u + .5) * milGrid.nx)] || 0; };
+  const list = busiest(5), tr = list.map((p, i) => {
+    const k = hashOf(p.name), u = -.38 + .19 * ((i * 2 + k % 2) % 5) + Math.sin(now / 17000 + k) * .05, v = .2 + (k % 7) / 10 + Math.cos(now / 21000 + k) * .05, S = room.smooth, key = 'm' + p.name; S[key] = S[key] == null ? p.pct : S[key] + (p.pct - S[key]) * Math.min(1, dt * 2);
+    return { p, i, u, v, g: height(u, v), z: height(u, v) + .25 + procLevel(S[key]) * .8 };
+  }).sort((a, b) => b.v - a.v);
+  const shot = room.surge > 0 ? Math.min(list.length - 1, Math.floor(room.phase * list.length)) : -1, part = room.surge > 0 ? frac(room.phase * list.length) : 0;
+  const used = [];
+  for (const t of tr) {
+    const a = P(t.u, t.v, t.g), b = P(t.u, t.v, t.z), on = t.i === shot, col = on ? COLORS.trip : t.i ? COLORS.bright : COLORS.yellow, s = 9 * b[2] + 3;
+    c.strokeStyle = rgba(col, .55); c.lineWidth = 1; c.setLineDash([3, 4]); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.setLineDash([]);
+    c.beginPath(); c.ellipse(a[0], a[1], s, s * .4, 0, 0, 6.2832); c.stroke();
+    c.lineWidth = 2; c.strokeStyle = col; c.beginPath(); c.moveTo(b[0], b[1] - s); c.lineTo(b[0] + s, b[1]); c.lineTo(b[0], b[1] + s); c.lineTo(b[0] - s, b[1]); c.closePath(); c.stroke(); c.fillStyle = col; c.fillRect(b[0] - 1.5, b[1] - 1.5, 3, 3);
+    const lx = b[0] + s + 22, ly = ((y) => { while (used.some(([p, r]) => Math.abs(p - lx) < 170 && Math.abs(r - y) < 42)) y -= 6; used.push([lx, y]); return y; })(b[1] - s - 8); c.lineWidth = 1; c.beginPath(); c.moveTo(b[0] + s * .6, b[1] - s * .6); c.lineTo(lx - 6, ly); c.lineTo(lx + 70, ly); c.stroke();
+    txt(c, `T${t.i + 1}  ${t.p.name}`, lx, ly - 6, 17, col, { w: 700 }); txt(c, `${t.p.pct.toFixed(1)}% CPU`, lx, ly + 16, 15, COLORS.label);
+    if (on) {     // a fire mission: each track is boxed, a round goes out to it, the ground rings
+      const r = 46 - 24 * clamp01(part * 4); c.strokeStyle = COLORS.trip; c.lineWidth = 2; c.beginPath(); for (const [p, r2] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { c.moveTo(b[0] + p * r, b[1] + r2 * r * .55); c.lineTo(b[0] + p * r, b[1] + r2 * r); c.lineTo(b[0] + p * r * .55, b[1] + r2 * r); } c.stroke();
+      const f = clamp01((part - .25) / .4), sx = cx, sy = h - 12; c.fillStyle = COLORS.yellow;
+      if (f > 0 && f < 1) for (let k = 0; k < 14; k++) { const e = f - k * .022; if (e < 0) continue; c.globalAlpha = q * (1 - k / 14); c.fillRect(sx + (b[0] - sx) * e - 1.5, sy + (b[1] - sy) * e - Math.sin(e * Math.PI) * 130 - 1.5, 4, 4); }
+      c.globalAlpha = q; const g = clamp01((part - .62) / .38); if (g > 0) for (let k = 0; k < 3; k++) { const e = g * 130 - k * 24; if (e <= 0) continue; c.strokeStyle = rgba(COLORS.trip, (1 - g) * .9); c.beginPath(); c.ellipse(a[0], a[1], e, e * .4, 0, 0, 6.2832); c.stroke(); }
+    }
+  }
+  c.restore();
+  // heading tape
+  const hd = (yaw * 57.3 + 360) % 360; c.save(); c.globalAlpha = q; c.beginPath(); c.rect(w * .25, 26, w * .5, 34); c.clip();
+  for (let a = -40; a <= 40; a++) { const D = Math.round(hd) + a, x = cx + (D - hd) * 9; if (D % 5 === 0) { c.fillStyle = rgba(COLORS.cyan, .8); c.fillRect(x, 48, 1, D % 10 ? 5 : 9); if (D % 10 === 0) txt(c, String((D + 360) % 360).padStart(3, '0'), x, 43, 14, COLORS.label, { a: 'center' }); } }
+  c.restore(); c.fillStyle = COLORS.yellow; c.beginPath(); c.moveTo(cx, 59); c.lineTo(cx - 5, 67); c.lineTo(cx + 5, 67); c.fill();
+}
+const mix3 = (a, b, t) => a.map((v, i) => v + (b[i] - v) * clamp01(t));
+function milBack(c, now, dt, d) {
+  const L = milLayout(), slide = slideNow(now), g = gpuOf(d), amber = COLORS.yellow, q = partOpen(0);
+  c.fillStyle = COLORS.bg; c.fillRect(0, 0, L.W, L.H); c.fillStyle = 'rgba(169,204,90,.05)'; for (let y = 10; y < L.H; y += 30) for (let x = 15; x < L.W; x += 30) c.fillRect(x, y, 1.5, 1.5);
+  let [x, y, w, h] = L.head; c.save(); c.globalAlpha = q;
+  if (room.logo.complete && room.logo.naturalWidth) c.drawImage(room.logo, x, y, 68, 68);
+  txt(c, 'MILITECH', x + 84, y + 44, 56, COLORS.bright, { w: 700, sp: 6 }); txt(c, 'INTERNATIONAL ARMAMENTS', x + 86, y + 66, 16, amber, { w: 700, sp: 3.4 });
+  txt(c, 'FIRE CONTROL', x + 400, y + 44, 34, amber, { w: 700, sp: 5 }); txt(c, `STATION ${d.host.toUpperCase()}`, x + 402, y + 66, 16, COLORS.label, { sp: 2 });
+  c.fillStyle = amber; for (let k = 0; k < 26; k++) { c.beginPath(); const X = x + 740 + k * 15; c.moveTo(X + 8, y + 26); c.lineTo(X + 15, y + 26); c.lineTo(X + 7, y + 42); c.lineTo(X, y + 42); c.globalAlpha = q * (1 - k / 26); c.fill(); } c.globalAlpha = q;
+  txt(c, 'RELIEVED IN', x + w - 360, y + 24, 15, COLORS.label, { a: 'right' }); txt(c, leaseLeft(), x + w - 360, y + 58, 34, amber, { w: 700, a: 'right' });
+  roomClock(c, x + w, y + 52, 68, COLORS.bright); txt(c, dateText(), x + w, y + 72, 17, COLORS.label, { a: 'right' }); c.restore();
+  milPart(c, 1, 'TERRAIN', L.core, room.surge > .02 ? 'FIRE MISSION' : 'GROUND = THREADS, 45 S   ALTITUDE = CPU SHARE', (x, y, w, h) => { txt(c, 'THREAD 00', x + 20, y + h - 12, 14, COLORS.note); txt(c, `THREAD ${pad(d.cpu.threads - 1)}`, x + w - 20, y + h - 12, 14, COLORS.note, { a: 'right' }); });
+  milPart(c, 2, 'TRACKS', L.tracks, 'TOP PROCESSES', (x, y, w, h) => {
+    [['ID', 22], ['NAME', 70], ['PID', 270], ['MEMORY', 345], ['CPU', w - 22]].forEach(([s, X], i) => txt(c, s, x + X, y + 18, 13, COLORS.note, { a: i === 4 ? 'right' : 'left' }));
+    busiest(5).forEach((p, i) => {
+      const Y = y + 46 + i * 33, on = room.surge > 0 && i === Math.floor(room.phase * busiest(5).length), col = on ? COLORS.trip : i ? COLORS.bright : amber; if (i % 2 === 0 || on) { c.fillStyle = on ? rgba(COLORS.trip, .25) : 'rgba(169,204,90,.06)'; c.fillRect(x + 10, Y - 22, w - 20, 32); }
+      txt(c, 'T' + (i + 1), x + 22, Y, 18, col, { w: 700 }); txt(c, p.name, x + 70, Y, 20, col, { w: 700, max: 190 }); txt(c, String(p.pid), x + 270, Y, 17, COLORS.label); const r = rssOf(p.name); txt(c, r ? fmtSize(r) : '--', x + 345, Y, 17, COLORS.label); txt(c, p.pct.toFixed(1) + '%', x + w - 22, Y, 21, col, { w: 700, a: 'right' });
+    });
+  });
+  milPart(c, 3, 'UNITS', L.units, '% IN USE', (x, y, w, h) => {
+    const W = CONFIG.warn, rows = [['CPU', d.cpu.total, W.cpu, `${d.cpu.freq.toFixed(1)} GHz  ${d.cpu.temp == null ? '--' : d.cpu.temp.toFixed(0)}°`], ['GPU', g.util, W.gpu, `${(g.power || 0).toFixed(0)} W  ${g.temp ?? '--'}°`], ['VRAM', g.mem_total ? g.mem_used / g.mem_total * 100 : null, W.vram, gib(g.mem_used || 0) + ' GiB'], ['MEMORY', d.mem.pct, W.mem, gib(d.mem.used) + ' GiB'],
+      ...d.disks.slice(0, 4).map(k => [lastName(k.mount), k.ok ? k.pct : null, W.disk, k.ok ? fmtSize(k.total - k.used) + ' free' : 'NO LINK'])], st = (h - 14) / rows.length;
+    rows.forEach(([n, v, lim, note], i) => {
+      const Y = y + 10 + i * st + st * .5, col = levelColor(v, lim) || COLORS.cyan, bx = x + 140, bw = w - 320, seg = 30; txt(c, n, x + 22, Y + 6, 18, COLORS.bright, { w: 700, max: 122 });
+      for (let k = 0; k < seg; k++) { const on = v != null && k / seg < v / 100; c.fillStyle = on ? col : k / seg >= lim[1] / 100 ? rgba(COLORS.trip, .22) : 'rgba(169,204,90,.13)'; c.fillRect(bx + k * bw / seg, Y - 8, bw / seg - 2, 15); }
+      txt(c, v == null ? '--' : v.toFixed(0), x + w - 136, Y + 7, 21, v == null ? COLORS.trip : levelColor(v, lim) || COLORS.bright, { w: 700, a: 'right' }); txt(c, note, x + w - 22, Y + 6, 15, COLORS.label, { a: 'right', max: 106 });
+    });
+  });
+  milPart(c, 4, 'RANGE', L.charts, '90 S', (x, y, w, h) => { const cw = (w - 30) / 4;
+    [[lane('p-cpu', 'LOAD'), 'CPU LOAD', '%'], [lane('p-gpu', 'CORE'), 'GPU LOAD', '%'], [lane('p-net', 'DOWN'), 'NET DOWN', ''], [lane('p-data', 'WRITE'), 'DISK WRITE', '']].forEach(([ch, n, u], i) => { roomTrace(c, ch, n, u, x + 12 + i * cw, y + 6, cw - 6, h - 36, slide); const X0 = x + 46 + i * cw, X1 = x + 12 + i * cw + cw - 6 - 104; drawAxis(c, X0, X1, y + h - 26); }); });
+  milPart(c, 5, 'TRAFFIC', L.log, d.net.iface.toUpperCase(), (x, y, w, h) => { const n = Math.floor((h - 8) / 24);
+    room.log.slice(-n).forEach((l, i, all) => { const Y = y + 20 + i * 24, a = .5 + .5 * (i + 1) / all.length; txt(c, l.time, x + 20, Y, 15, rgba(COLORS.note, a)); txt(c, l.tag, x + 92, Y, 15, l.s > 1 ? COLORS.trip : rgba(amber, a), { w: 700 }); txt(c, l.text.slice(0, Math.ceil((Date.now() - l.at) / 22)), x + 176, Y, 17, rgba(COLORS.bright, a), { max: w - 196 }); }); });
+}
+
+/* ---- Weyland-Yutani: the bridge of a tug. Three tubes of green and amber text, and a descent down a
+   corridor whose bends are the CPU and GPU loads, over ground made of the threads. MU-TH-UR answers its
+   own questions, with this machine's real readings. */
+const vt = { f: 'VT323', w: 400 };
+function weyLayout() {
+  const W = innerWidth / stageScale, H = innerHeight / stageScale, b = H - CONFIG.reserveBottom - 8, side = 478, top = 92, low = 196, mh = b - top - low - 18;
+  return { W, H, head: [30, 18, W - 60, 58], core: [30 + side + 18, top, W - 60 - 2 * side - 36, mh], term: [30, top, side, mh], sys: [W - 30 - side, top, side, mh], keys: [30, b - low, W - 60, low] };
+}
+function tube(c, i, r, col, draw) {
+  opening(c, i, r, col, (x, y, w, h) => {
+    const R = 26; c.beginPath(); c.moveTo(x + R, y); c.arcTo(x + w, y, x + w, y + h, R); c.arcTo(x + w, y + h, x, y + h, R); c.arcTo(x, y + h, x, y, R); c.arcTo(x, y, x + w, y, R); c.closePath();
+    const g = c.createRadialGradient(x + w / 2, y + h / 2, 20, x + w / 2, y + h / 2, Math.max(w, h) * .62); g.addColorStop(0, rgba(col, .085)); g.addColorStop(1, rgba(col, .015)); c.fillStyle = '#050601'; c.fill(); c.fillStyle = g; c.fill();
+    c.strokeStyle = rgba(col, .16); c.lineWidth = 7; c.stroke(); c.strokeStyle = rgba(col, .6); c.lineWidth = 1.5; c.stroke(); c.clip(); draw(x, y, w, h);
+  });
+}
+const WEY_ASK = [
+  ['MAIN SYSTEMS STATUS ?', d => [`PROCESSOR  ${d.cpu.total.toFixed(1)} %  AT ${d.cpu.freq.toFixed(2)} GHZ`, `GRAPHICS   ${gpuOf(d).util ?? '--'} %  AT ${(gpuOf(d).power || 0).toFixed(0)} W`]],
+  ['TIME UNDER WAY ?', d => [fmtUptime(d.uptime).toUpperCase()]],
+  ['LARGEST CONSUMER ?', () => busiest(2).map(p => `${p.name.toUpperCase().slice(0, 18).padEnd(19)}${p.pct.toFixed(1)} %`)],
+  ['HULL TEMPERATURES ?', d => [`PROCESSOR  ${d.cpu.temp == null ? '--' : d.cpu.temp.toFixed(0)} C`, `GRAPHICS   ${gpuOf(d).temp ?? '--'} C`]],
+  ['STORES REMAINING ?', d => d.disks.slice(0, 4).map(k => `${lastName(k.mount).slice(0, 14).padEnd(16)}${k.ok ? fmtSize(k.total - k.used) : 'NO LINK'}`)],
+  ['LARGEST IN MEMORY ?', d => d.procs.mem.slice(0, 3).map(p => `${p.name.toUpperCase().slice(0, 18).padEnd(19)}${fmtSize(p.rss)}`)],
+  ['EXTERNAL TRAFFIC ?', d => [`RECEIVED THIS SESSION  ${fmtSize(d.net.total_down)}`, `SENT THIS SESSION      ${fmtSize(d.net.total_up)}`]],
+];
+function weyTalk(d) {
+  const T = room.talk; if (Date.now() < (T.next || 0)) return;
+  const put2 = (text, who, wait) => { T.lines.push({ text, who, at: T.t }); T.t += wait + text.length * 34; };
+  if (!T.lines.length) { T.t = 0; for (; T.i < 4; T.i++) { const [ask, answer] = WEY_ASK[T.i]; for (const [a, who] of [[ask, 'ask'], ...answer(d).map(a => [a, 'say']), ['', 'say']]) T.lines.push({ text: a, who, at: 0 }); } T.logged = Date.now(); }
+  T.t = Date.now() + 200;
+  const fresh = room.log.filter(l => l.at > (T.logged || 0) && l.tag !== 'REPORT'); T.logged = Date.now();
+  for (const l of fresh.slice(-2)) put2(`${l.time} ${l.tag}: ${l.text}`.toUpperCase(), 'note', 250);
+  const [ask, answer] = WEY_ASK[T.i++ % WEY_ASK.length]; put2(ask, 'ask', 700); for (const a of answer(d)) put2(a, 'say', 160); T.t += 100; put2('', 'say', 0);
+  T.next = T.t + rnd(3500, 6500); while (T.lines.length > 40) T.lines.shift();
+}
+function weyCore(c, w, h, now, dt) {
+  const q = partOpen(1); if (q <= 0) return;
+  const green = COLORS.cyan, amber = COLORS.yellow, slide = slideNow(now), n = heatHist[0].length, shake = room.surge * 9, cx = w / 2 + (Math.random() - .5) * shake, hy = h * .4 + (Math.random() - .5) * shake;
+  const cpu = lane('p-cpu', 'LOAD'), gpu = lane('p-gpu', 'CORE'), at = (L, a) => { const t = L.data.length - 1 - a, i = Math.floor(t), e = t - i, g = k => L.data[Math.max(0, Math.min(L.data.length - 1, k))] || 0; return (g(i) * (1 - e) + g(i + 1) * e) / 100; };
+  c.save(); const R = 24; c.beginPath(); c.moveTo(R, 2); c.arcTo(w - 2, 2, w - 2, h, R); c.arcTo(w - 2, h - 2, 2, h - 2, R); c.arcTo(2, h - 2, 2, 2, R); c.arcTo(2, 2, w, 2, R); c.clip(); c.globalAlpha = q;
+  // stars, then the ground from the back to the front, each row hiding what is behind it
+  c.fillStyle = rgba(green, .6); for (let k = 0; k < 46; k++) { const X = (k * 397.7) % w, Y = 46 + (k * 131.3) % (hy - 60); c.fillRect(X, Y, k % 5 ? 1.5 : 2.5, 1.5); }
+  const M = 30, cols = n * 3; let behind = null;
+  for (let m = 0; m < M; m++) {
+    const v = M - m - slide, z = .34 + v * .105, s = heatHist[Math.max(0, heatHist.length - 1 - m)], k = 1 / z, base = hy + h * .2 * k, pts = [], line = new Path2D(), fade = clamp01(1.15 - v / M);      // new samples come in at the horizon
+    for (let i = 0; i <= cols; i++) { const u = i / cols * 2 - 1, t = Math.min(n - 1.001, i / cols * (n - 1)), a = Math.floor(t), e = smooth(t - a), lv = heatLevel(s[a]) * (1 - e) + heatLevel(s[a + 1]) * e, open = clamp01((Math.abs(u) - .13) * 2.4), jag = (hashOf(a + '/' + i) % 100) / 100, X = cx + u * w * .8 * k, Y = base - (lv * 1.1 + .04 + jag * .22) * open * h * .3 * k; pts.push(X, Y); i ? line.lineTo(X, Y) : line.moveTo(X, Y); }
+    const body = new Path2D(line); body.lineTo(w * 3, h * 3); body.lineTo(-w * 2, h * 3); body.closePath(); c.fillStyle = '#050903'; c.fill(body); c.strokeStyle = rgba(green, .16 + fade * .62); c.lineWidth = fade > .7 ? 1.5 : 1; c.stroke(line);
+    if (behind) { c.globalAlpha = q * .45; c.beginPath(); for (let i = 0; i < pts.length; i += 4) { c.moveTo(pts[i], pts[i + 1]); c.lineTo(behind[i], behind[i + 1]); } c.stroke(); c.globalAlpha = q; } behind = pts;
+  }
+  // the corridor
+  const lv = (L, v) => heatLevel((at(L, 31 - v * 2.4 + slide) + at(L, 33 - v * 2.4 + slide)) * 50), bend = v => [(lv(cpu, v) - lv(cpu, 0)) * w * .4, -(lv(gpu, v) - lv(gpu, 0)) * h * .2], G = 13, col = room.surge > .05 ? COLORS.trip : amber; let prev = null;
+  for (let m = G; m >= 0; m--) {
+    const v = m + 1 - frac(now / 1600), z = .32 + v * .42, k = 1 / z, [bx, by] = bend(v), far = clamp01(v / G), X = cx + bx * far, Y = hy + h * .02 + by * far, W = w * .145 * k, H2 = h * .125 * k, a = clamp01(v * 1.2) * (.95 - far * .6); if (W > w * .7) { prev = null; continue; }
+    c.strokeStyle = rgba(col, a); c.lineWidth = v < 3 ? 2.2 : 1.3; c.strokeRect(X - W, Y - H2, W * 2, H2 * 2);
+    if (prev) { c.lineWidth = 1; c.strokeStyle = rgba(col, a * .45); c.beginPath(); for (const [p, r] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { c.moveTo(X + p * W, Y + r * H2); c.lineTo(prev[0] + p * prev[2], prev[1] + r * prev[3]); } c.stroke(); } prev = [X, Y, W, H2];
+  }
+  c.strokeStyle = COLORS.bright; c.lineWidth = 2; c.beginPath(); c.moveTo(cx - 46, hy + 10); c.lineTo(cx - 14, hy + 10); c.lineTo(cx - 8, hy + 18); c.moveTo(cx + 46, hy + 10); c.lineTo(cx + 14, hy + 10); c.lineTo(cx + 8, hy + 18); c.stroke();
+  // the two loads as tapes, left and right
+  [[cpu, 'CPU', 34, 1], [gpu, 'GPU', w - 34, -1]].forEach(([L, nm, X, s]) => {
+    const v = last(L) || 0, y0 = 96, y1 = h - 96; const sh = c.createLinearGradient(s > 0 ? 0 : w, 0, s > 0 ? 150 : w - 150, 0); sh.addColorStop(0, 'rgba(5,6,1,.95)'); sh.addColorStop(.55, 'rgba(5,6,1,.8)'); sh.addColorStop(1, 'rgba(5,6,1,0)'); c.fillStyle = sh; c.fillRect(s > 0 ? 0 : w - 150, 0, 150, h); c.fillStyle = amber; c.fillRect(X, y0, 1.5, y1 - y0);
+    for (let t = 0; t <= 100; t += 10) { const Y = y1 - t / 100 * (y1 - y0); c.fillRect(s > 0 ? X : X - (t % 50 ? 7 : 13), Y, t % 50 ? 7 : 13, 1.5); if (t % 50 === 0) txt(c, String(t), X + s * 18, Y + 6, 20, rgba(amber, .7), { ...vt, a: s > 0 ? 'left' : 'right' }); }
+    const Y = y1 - v / 100 * (y1 - y0); c.beginPath(); c.moveTo(X + s * 4, Y); c.lineTo(X + s * 14, Y - 8); c.lineTo(X + s * 14, Y + 8); c.fill(); txt(c, v.toFixed(0) + '%', X + s * 18, Y - 12, 32, COLORS.bright, { ...vt, a: s > 0 ? 'left' : 'right' }); txt(c, nm, X, 84, 24, amber, { ...vt, a: s > 0 ? 'left' : 'right' });
+  });
+  txt(c, 'DESCENT', 30, 42, 30, amber, vt); txt(c, room.surge > .05 ? '*** TURBULENCE ***' : 'COURSE = CPU / GPU   GROUND = THREADS', w - 30, 40, room.surge > .05 ? 28 : 22, room.surge > .05 ? COLORS.trip : rgba(green, .8), { ...vt, a: 'right' });
+  c.restore();
+}
+function weyBack(c, now, dt, d) {
+  const L = weyLayout(), green = COLORS.cyan, amber = COLORS.yellow, g = gpuOf(d), q = partOpen(0); weyTalk(d);
+  c.fillStyle = COLORS.bg; c.fillRect(0, 0, L.W, L.H);
+  let [x, y, w] = L.head; c.save(); c.globalAlpha = q; if (room.logo.complete && room.logo.naturalWidth) c.drawImage(room.logo, x, y - 14, 88, 88);
+  txt(c, 'WEYLAND-YUTANI CORP', x + 104, y + 32, 40, amber, { w: 700, sp: 6 }); txt(c, 'BUILDING BETTER WORLDS', x + 106, y + 55, 17, COLORS.label, { sp: 5 });
+  txt(c, `VESSEL ${d.host.toUpperCase()}`, x + 700, y + 30, 30, green, vt); txt(c, `CREW ${d.user.toUpperCase()}   CHARTER ENDS ${leaseLeft()}`, x + 700, y + 55, 24, rgba(green, .75), vt);
+  const X = roomClock(c, x + w, y + 50, 70, amber, vt); txt(c, dateText(), X - 24, y + 48, 28, COLORS.label, { ...vt, a: 'right' }); c.restore();
+  tube(c, 1, L.core, green, () => {});
+  tube(c, 2, L.term, green, (x, y, w, h) => {
+    txt(c, 'MU-TH-UR 6000', x + 28, y + 42, 32, green, vt); txt(c, 'INTERFACE', x + w - 28, y + 40, 22, rgba(green, .6), { ...vt, a: 'right' }); c.fillStyle = rgba(green, .5); c.fillRect(x + 28, y + 54, w - 56, 2);
+    const rows = [], T = Date.now(), n = Math.floor((h - 92) / 27); c.font = '400 25px VT323'; const per = Math.floor((w - 56) / c.measureText('0').width);
+    for (const l of room.talk.lines) { if (T < l.at) break; const s = (l.who === 'ask' ? '> ' : '') + l.text, k = s.slice(0, Math.ceil((T - l.at) / 30)); for (let i = 0; i < Math.max(1, k.length); i += per) rows.push([k.slice(i, i + per), l.who]); }
+    const show = rows.slice(-n); show.forEach(([s, who], i) => txt(c, s, x + 28, y + 84 + i * 27, 25, who === 'ask' ? COLORS.bright : who === 'note' ? amber : green, vt));
+    if (Date.now() % 1000 < 500 && show.length) { const l = show[show.length - 1]; c.font = '400 25px VT323'; c.fillStyle = green; c.fillRect(x + 30 + c.measureText(l[0]).width, y + 66 + (show.length - 1) * 27, 12, 20); }
+  });
+  tube(c, 3, L.sys, amber, (x, y, w, h) => {
+    txt(c, 'SHIP SYSTEMS', x + 28, y + 42, 32, amber, vt); txt(c, '% OF FULL', x + w - 28, y + 40, 22, rgba(amber, .6), { ...vt, a: 'right' }); c.fillStyle = rgba(amber, .5); c.fillRect(x + 28, y + 54, w - 56, 2);
+    const W = CONFIG.warn, rows = [['PROCESSOR', d.cpu.total, W.cpu], ['GRAPHICS', g.util, W.gpu], ['MEMORY', d.mem.pct, W.mem], ['VIDEO MEM', g.mem_total ? g.mem_used / g.mem_total * 100 : null, W.vram], ['CPU TEMP C', d.cpu.temp, W.cpuTemp], ['GPU TEMP C', g.temp, W.gpuTemp], ['FAN', g.fan, [101, 102]], ...d.disks.slice(0, 4).map(k => [lastName(k.mount).slice(0, 12), k.ok ? k.pct : null, W.disk])], st = (h - 84) / rows.length, bx = x + 168, bw = w - 168 - 92, seg = 22;
+    rows.forEach(([n, v, lim], i) => { const Y = y + 72 + i * st + st / 2, col = levelColor(v, lim) === COLORS.trip ? COLORS.trip : levelColor(v, lim) ? COLORS.bright : amber; txt(c, n, x + 28, Y + 8, 25, rgba(amber, .85), vt);
+      for (let k = 0; k < seg; k++) { c.fillStyle = v != null && k / seg < v / 100 ? col : rgba(amber, .12); c.fillRect(bx + k * bw / seg, Y - 9, bw / seg - 3, 18); } txt(c, v == null ? '--' : v.toFixed(0), x + w - 28, Y + 10, 32, col, { ...vt, a: 'right' }); });
+  });
+  // the threads as a chart recorder, and the indicator keys
+  tube(c, 4, L.keys, green, (x, y, w, h) => {
+    const kw = 760, sw = w - kw - 80, N = SPAN, cell = sw / N, strips = [[lane('p-cpu', 'LOAD'), 'PROCESSOR', v => procLevel(v)], [lane('p-net', 'DOWN'), 'RECEIVE', v => Math.log10(1 + v / 300) / 4.6], [lane('p-data', 'WRITE'), 'STORES', v => Math.log10(1 + v / 3000) / 4.6]], st = (h - 34) / 3;
+    strips.forEach(([ch, n, f], i) => { const Y = y + 18 + (i + 1) * st - 6, bh = st - 14; txt(c, n, x + 28, Y - bh / 2 + 8, 24, rgba(green, .8), vt); c.fillStyle = rgba(green, .25); c.fillRect(x + 138, Y + 1, sw - 110, 1);
+      for (let j = 0; j < N; j++) { const v = ch.data[ch.data.length - N + j]; if (v == null) continue; const k = Math.round(clamp01(f(v)) * bh / 4); c.fillStyle = rgba(green, .45 + .5 * j / N); for (let b = 0; b < Math.max(1, k); b++) c.fillRect(x + 138 + j * (sw - 110) / N, Y - 3 - b * 4, (sw - 110) / N - 2, 3); } const v = last(ch); txt(c, ch.rate ? fmtRate(v) : (v || 0).toFixed(1) + ' %', x + sw + 38, Y - bh / 2 + 8, 24, COLORS.bright, vt); });
+    const A = annunciator(d), kx = x + w - kw + 70, gw = (kw - 94) / 8, gh = (h - 30) / 2, blink = Date.now() % 1000 < 500;
+    A.forEach(([a, b, s], i) => { const X = kx + (i % 8) * gw, Y = y + 15 + Math.floor(i / 8) * gh, col = s === 3 ? COLORS.trip : s === 2 ? amber : green, on = s > 1 ? (s === 2 || blink) : s; c.fillStyle = on ? (s > 1 ? col : rgba(green, .2)) : 'rgba(245,180,0,.05)'; c.fillRect(X, Y, gw - 7, gh - 8); c.strokeStyle = on ? col : rgba(amber, .3); c.lineWidth = 1.5; c.strokeRect(X + .75, Y + .75, gw - 8.5, gh - 9.5);
+      const ink = on ? (s > 1 ? '#0a0700' : green) : rgba(amber, .45), words = a.split(' '); txt(c, words[0], X + (gw - 7) / 2, Y + gh / 2 - (words[1] ? 14 : 4), 21, ink, { ...vt, a: 'center', max: gw - 14 }); if (words[1]) txt(c, words[1], X + (gw - 7) / 2, Y + gh / 2 + 3, 21, ink, { ...vt, a: 'center', max: gw - 14 }); txt(c, b, X + (gw - 7) / 2, Y + gh - 18, 17, ink, { ...vt, a: 'center', max: gw - 14 }); });
+  });
+}
+
+/* ---- Tessier-Ashpool: the matrix. No panels at all: the machine stands as a city of light on an endless grid.
+   The block in the middle is the threads, the towers around it processes (height is memory, light is CPU),
+   the vaults outside them the disks, and the spindle overhead the GPU. */
+function tesLayout() { const W = innerWidth / stageScale, H = innerHeight / stageScale, b = H - CONFIG.reserveBottom - 8; return { W, H, core: [0, 0, W, b + 8], left: [46, 190, 330, b - 190], right: [W - 46 - 330, 190, 330, b - 190], b }; }
+const serif = { f: '"Noto Serif Display", "Noto Serif", serif', w: 400 };
+function tesCore(c, w, h, now, dt) {
+  const q = partOpen(1); if (q <= 0) return;
+  const d = lastStats, S = room.smooth, ice = '#DCE5FF', blue = COLORS.cyan, vio = COLORS.magenta, gpu = (last(lane('p-gpu', 'CORE')) || 0) / 100; room.spin += dt * .045;
+  const C = Math.cos(room.spin), N = Math.sin(room.spin), tilt = .5 + Math.sin(now / 31000) * .06, ct = Math.cos(tilt), st = Math.sin(tilt), cx = w / 2, cy = h * .6, F = h * 1.42, dist = 27;
+  const P = (x, y, z) => { const a = x * C - z * N, b = x * N + z * C, Y = y * ct + b * st, D = dist + b * ct - y * st; return [cx + a * F / D, cy - Y * F / D, D]; };
+  const ease = (k, v, s = 3) => S[k] = S[k] == null ? v * .2 : S[k] + (v - S[k]) * Math.min(1, dt * s);
+  c.save(); c.globalAlpha = q; c.lineJoin = 'round';
+  // the grid, fading into the distance, with the network running along it
+  const E = 20, seg = 8, buckets = [[], [], [], []];
+  for (let i = -E; i <= E; i += 2) for (let k = -E; k < E; k += E * 2 / seg) for (const turn of [0, 1]) { const a = turn ? P(k, 0, i) : P(i, 0, k), b = turn ? P(k + E * 2 / seg, 0, i) : P(i, 0, k + E * 2 / seg); if (a[2] < 2 || b[2] < 2) continue; const m = Math.hypot(i, k + E / seg) / E; if (m < 1.15) buckets[Math.min(3, (m * 3.5) | 0)].push(a, b); }
+  buckets.forEach((b, i) => { c.strokeStyle = rgba(blue, [.36, .25, .15, .07][i]); c.lineWidth = 1; c.beginPath(); for (let k = 0; k < b.length; k += 2) { c.moveTo(b[k][0], b[k][1]); c.lineTo(b[k + 1][0], b[k + 1][1]); } c.stroke(); });
+  const rate = v => v > 500 ? clamp01(Math.log10(v / 100) / 5) : .04, want = Math.round(6 + rate(d.net.down) * 46 + rate(d.net.up) * 24);
+  while (room.motes.length < want) { const up = Math.random() < (rate(d.net.up) * 24) / (want || 1); room.motes.push({ l: Math.round(rnd(-9, 9)) * 2, z: rnd(0, 1), turn: Math.random() < .5, up, side: Math.random() < .5 ? 1 : -1, v: rnd(.12, .3) }); } if (room.motes.length > want + 6) room.motes.length = want;
+  for (const m of room.motes) { m.z += dt * m.v; if (m.z > 1) { m.z = 0; m.l = Math.round(rnd(-9, 9)) * 2; } const f = t => { const s = (m.up ? t : 1 - t) * E * m.side; return m.turn ? P(s, .05, m.l) : P(m.l, .05, s); }, a = f(m.z), b = f(Math.max(0, m.z - .07)); c.strokeStyle = rgba(m.up ? vio : ice, Math.sin(m.z * Math.PI) * .95); c.lineWidth = 2; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); }
+  // everything that stands on it, the farthest first
+  const boxes = [], n = d.cpu.per.length, side = Math.ceil(Math.sqrt(n));
+  d.cpu.per.forEach((v, i) => { const x = (i % side - (side - 1) / 2) * 1.45, z = (Math.floor(i / side) - (Math.ceil(n / side) - 1) / 2) * 1.45; boxes.push({ x, z, r: .5, rz: .5, h: .25 + ease('t' + i, heatLevel(v) * 5.2, 2.4), lit: .25 + heatLevel(v), col: ice }); });
+  const procs = new Map(); for (const p of d.procs.mem) procs.set(p.name, { rss: rssOf(p.name), cpu: 0 }); for (const p of busiest(5)) procs.set(p.name, { rss: rssOf(p.name) || null, cpu: p.pct });
+  for (const name of procs.keys()) if (!room.slots.includes(name)) { const k = room.slots.findIndex(s => !s || !procs.has(s)); if (k >= 0) room.slots[k] = name; else if (room.slots.length < 10) room.slots.push(name); }
+  room.slots.forEach((name, i) => { const p = procs.get(name); if (!p) return; const a = i / 10 * 6.2832 + .2, x = Math.cos(a) * 6.7, z = Math.sin(a) * 6.7; boxes.push({ x, z, r: .62, rz: .62, h: ease('p' + i, .5 + (p.rss ? Math.max(0, Math.log2(p.rss / 6e7)) * .85 : .3)), lit: .22 + procLevel(p.cpu), col: blue, label: name, sub: [p.rss && fmtSize(p.rss), p.cpu && p.cpu.toFixed(1) + '%'].filter(Boolean).join('   ') }); });
+  d.disks.slice(0, 4).forEach((k, i, all) => { const a = (i + .5) / all.length * 6.2832 + .5; boxes.push({ x: Math.cos(a) * 9, z: Math.sin(a) * 9, r: 1, rz: 1, h: 2.6, fill: k.ok ? k.pct / 100 : 0, lit: .2, col: k.ok ? levelColor(k.pct, CONFIG.warn.disk) || vio : COLORS.trip, label: lastName(k.mount), sub: k.ok ? `${k.pct.toFixed(0)}%   ${fmtSize(k.total - k.used)} FREE` : 'NO LINK' }); });
+  for (const b of boxes) b.D = P(b.x, 0, b.z)[2]; boxes.sort((a, b) => b.D - a.D);
+  const prism = (b, y0, y1, fa, ea) => {
+    const k = [[-1, -1], [1, -1], [1, 1], [-1, 1]], lo = k.map(([p, r]) => P(b.x + p * b.r, y0, b.z + r * b.rz)), hi = k.map(([p, r]) => P(b.x + p * b.r, y1, b.z + r * b.rz)), face = pts => { c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); };
+    const top = Math.min(...hi.map(p => p[1])), bot = Math.max(...lo.map(p => p[1])), g = c.createLinearGradient(0, top, 0, bot); g.addColorStop(0, rgba(b.col, fa)); g.addColorStop(1, rgba(b.col, fa * .08));
+    for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; if ((lo[j][0] - lo[i][0]) * (hi[i][1] - lo[i][1]) - (lo[j][1] - lo[i][1]) * (hi[i][0] - lo[i][0]) > 0) continue; face([lo[i], lo[j], hi[j], hi[i]]); c.fillStyle = '#07061a'; c.globalAlpha = q * .78; c.fill(); c.globalAlpha = q; c.fillStyle = g; c.fill(); c.strokeStyle = rgba(b.col, ea); c.lineWidth = 1; c.stroke(); }
+    face(hi); c.fillStyle = '#07061a'; c.fill(); c.fillStyle = rgba(b.col, Math.min(1, fa * 1.3)); c.fill(); c.strokeStyle = rgba(b.col, Math.min(1, ea * 1.2)); c.stroke(); return [P(b.x, y1, b.z), top];
+  };
+  const tags = [];
+  for (const b of boxes) {
+    const near = clamp01(1.5 - b.D / 36), L = Math.min(1, b.lit); let tip;
+    if (b.fill != null) { prism(b, 0, b.h * b.fill, .38, .7); const k = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([p, r]) => [b.x + p * b.r, b.z + r * b.rz]), g = k.map(([x, z]) => P(x, b.h, z)), f = k.map(([x, z]) => P(x, 0, z)); c.strokeStyle = rgba(b.col, .5); c.beginPath(); g.forEach((p, i) => { const r = g[(i + 1) % 4]; c.moveTo(p[0], p[1]); c.lineTo(r[0], r[1]); c.moveTo(p[0], p[1]); c.lineTo(f[i][0], f[i][1]); }); c.stroke(); tip = P(b.x, b.h, b.z); }
+    else tip = prism(b, 0, b.h, .12 + L * .6, .35 + L * .65)[0];
+    if (b.label) tags.push([b, tip, near]);
+  }
+  // the spindle
+  const top = 7.9, rot = now / 1000 * (.15 + gpu * 2.4), k = 12; c.globalCompositeOperation = 'lighter'; const ring = [];
+  for (let j = 0; j < 13; j++) { const v = j / 12, r = Math.sin(v * Math.PI) ** .7 * (.7 + gpu * .8) + .03, y = top + (v - .5) * 3.6, pts = []; for (let i = 0; i < k; i++) { const a = rot + i / k * 6.2832 + v * 1.1; pts.push(P(Math.cos(a) * r, y, Math.sin(a) * r)); } ring.push(pts); }
+  c.strokeStyle = rgba(ice, .3 + gpu * .5); c.lineWidth = 1; c.beginPath(); ring.forEach((p, j) => { p.forEach((a, i) => { const b = p[(i + 1) % k]; c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); if (j) { const e = ring[j - 1][i]; c.moveTo(a[0], a[1]); c.lineTo(e[0], e[1]); } }); }); c.stroke();
+  const t0 = P(0, top - 1.8, 0), t1 = P(0, 3, 0), bw = 5 + gpu * 30, g = c.createLinearGradient(cx - bw, 0, cx + bw, 0); g.addColorStop(0, rgba(ice, 0)); g.addColorStop(.5, rgba(ice, .1 + gpu * .55)); g.addColorStop(1, rgba(ice, 0)); c.fillStyle = g; c.fillRect(cx - bw, t0[1], bw * 2, t1[1] - t0[1]);
+  c.globalCompositeOperation = 'source-over';
+  const gp = P(1.6 + gpu, top + .6, 0); txt(c, 'GPU', Math.max(gp[0], cx + 60) + 12, t0[1] - 150, 15, COLORS.label, { sp: 3 }); txt(c, `${(gpu * 100).toFixed(0)}%   ${(gpuOf(d).power || 0).toFixed(0)} W`, Math.max(gp[0], cx + 60) + 12, t0[1] - 128, 20, ice);
+  const used = []; for (const [b, t, near] of tags.reverse()) { let y = t[1] - 34 * near - 8; while (used.some(([p, r]) => Math.abs(p - t[0]) < 150 && Math.abs(r - y) < 38)) y -= 4; used.push([t[0], y]); c.globalAlpha = q * (.35 + near * .65); c.strokeStyle = rgba(b.col, .7); c.lineWidth = 1; c.beginPath(); c.moveTo(t[0], t[1]); c.lineTo(t[0], y); c.lineTo(t[0] + 12, y); c.stroke(); txt(c, b.label, t[0] + 17, y + 3, 14 + near * 5, ice, { w: 700 }); txt(c, b.sub, t[0] + 17, y + 19, 12 + near * 3, COLORS.label); } c.globalAlpha = q;
+  // ICE: now and then a wall of it goes up around the block, holds, and breaks
+  if (room.surge > 0) {     // (about 150 panes)
+    const p = room.phase, rise = smooth(clamp01(p / .3)), brk = clamp01((p - .62) / .38), M = 30, shards = [];
+    for (let i = 0; i < M; i++) for (let j = 0; j < 5; j++) { const a = i / M * 6.2832, e = (i + 1) / M * 6.2832, y0 = j * 1.15, y1 = y0 + 1.15; if (y0 > rise * 5.8) continue; const k = hashOf(i + '.' + j) % 100 / 100, o = brk * brk * (6 + k * 12), R = 4.9 + o, drop = brk * brk * k * 6, A = a + brk * (k - .5) * .9, B = A + (e - a) * (1 - brk * .5), m = (A + B) / 2, pts = (i + j) % 2 ? [[A, y0], [B, y0], [m, y1]] : [[A, y1], [B, y1], [m, y0]]; const Q = pts.map(([t, y]) => P(Math.cos(t) * R, Math.max(0, Math.min(y, rise * 5.8) - drop), Math.sin(t) * R)); shards.push([Q[0][2], Q, k]); }
+    shards.sort((a, b) => b[0] - a[0]); for (const [, Q, k] of shards) { c.beginPath(); Q.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.fillStyle = rgba(k > .5 ? blue : vio, (.1 + k * .16) * (1 - brk)); c.fill(); c.strokeStyle = rgba(ice, (.35 + k * .5) * (1 - brk)); c.lineWidth = 1; c.stroke(); }
+  }
+  // it fades out toward the columns at the sides
+  c.globalAlpha = 1; c.globalCompositeOperation = 'destination-out';
+  for (const [x0, x1] of [[0, 540], [w, w - 540]]) { const m = c.createLinearGradient(x0, 0, x1, 0); m.addColorStop(0, 'rgba(0,0,0,.96)'); m.addColorStop(.74, 'rgba(0,0,0,.9)'); m.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = m; c.fillRect(Math.min(x0, x1), 0, 540, h); }
+  c.restore();
+}
+function tesBack(c, now, dt, d) {
+  const L = tesLayout(), ice = COLORS.yellow, slide = slideNow(now), g = gpuOf(d); c.fillStyle = COLORS.bg; c.fillRect(0, 0, L.W, L.H);
+  const sky = c.createLinearGradient(0, 0, 0, L.H); sky.addColorStop(0, '#0a0722'); sky.addColorStop(.5, COLORS.bg); sky.addColorStop(1, '#070516'); c.fillStyle = sky; c.fillRect(0, 0, L.W, L.H);
+  const hy = L.H * .52, halo = c.createRadialGradient(L.W / 2, hy, 0, L.W / 2, hy, L.H * .72); halo.addColorStop(0, `rgba(84,96,230,${.2 + (g.util || 0) / 500})`); halo.addColorStop(.5, 'rgba(60,40,150,.08)'); halo.addColorStop(1, 'rgba(20,10,60,0)'); c.fillStyle = halo; c.fillRect(0, 0, L.W, L.H);
+  const fade = (i, dx, draw) => { const q = partOpen(i); if (q <= 0) return; c.save(); c.globalAlpha = q; c.translate((1 - q) * dx, 0); draw(); c.restore(); };
+  const rule = (x, y, w, t) => { txt(c, t, x, y, 15, COLORS.label, { sp: 4 }); c.fillStyle = rgba(ice, .3); c.fillRect(x, y + 9, w, 1); };
+  fade(0, 0, () => {
+    if (room.logo.complete && room.logo.naturalWidth) c.drawImage(room.logo, 44, 30, 88, 88); txt(c, 'Tessier-Ashpool', 152, 82, 58, ice, serif); txt(c, 'S.A.', 166 + c.measureText('Tessier-Ashpool').width, 82, 26, COLORS.label, serif); txt(c, 'VILLA STRAYLIGHT', 156, 112, 16, COLORS.label, { sp: 7 });
+    roomClock(c, L.W - 46, 86, 68, ice, serif); txt(c, dateText(), L.W - 46, 114, 17, COLORS.label, { a: 'right', sp: 2 });
+    txt(c, `${d.user} on ${d.host.toLowerCase()}, a guest of the family for another ${leaseLeft()}`, 156, 144, 18, COLORS.note, serif); if (room.surge > 0) { c.globalAlpha *= Math.min(1, room.surge * 2); txt(c, 'ICE', L.W / 2, L.b - 34, 40, COLORS.magenta, { ...serif, a: 'center', sp: 14 }); }
+  });
+  fade(2, -60, () => { const [x, y, w, h] = L.left; rule(x, y, w, 'READINGS'); const rows = [[lane('p-cpu', 'LOAD'), 'CPU LOAD', '%'], [lane('p-cpu', 'TEMP'), 'CPU TEMP', '°C'], [lane('p-gpu', 'CORE'), 'GPU LOAD', '%'], [lane('p-mem', 'IN USE'), 'MEMORY', 'GiB'], [lane('p-net', 'DOWN'), 'RECEIVED', ''], [lane('p-net', 'UP'), 'SENT', '']], st = (h - 60) / rows.length; rows.forEach(([ch, n, u], i) => roomTrace(c, ch, n, u, x - 34, y + 24 + i * st, w + 40, Math.min(st - 12, 104), slide)); });
+  fade(3, 60, () => {
+    const [x, y, w, h] = L.right; rule(x, y, w, 'THREADS'); const n = d.cpu.per.length, cw = w / 8; d.cpu.per.forEach((v, i) => { const X = x + (i % 8) * cw, Y = y + 24 + Math.floor(i / 8) * 46; c.fillStyle = rgba(COLORS.cyan, .08 + heatLevel(v) * .75); c.fillRect(X, Y, cw - 5, 38); txt(c, v.toFixed(0), X + (cw - 5) / 2, Y + 25, 17, heatLevel(v) > .62 ? '#07061a' : COLORS.bright, { w: 700, a: 'center' }); });
+    let Y = y + 24 + Math.ceil(n / 8) * 46 + 34; rule(x, Y, w, 'CONDITION'); annunciator(d).forEach(([a, b, s], i) => { const X = x + (i % 2) * (w / 2), yy = Y + 32 + Math.floor(i / 2) * 23, col = s === 3 ? COLORS.trip : s === 2 ? COLORS.warn : s ? COLORS.cyan : rgba(COLORS.note, .55); c.fillStyle = col; c.beginPath(); c.arc(X + 4, yy - 5, s ? 4 : 2.5, 0, 6.2832); c.fill(); txt(c, `${a} ${b.toLowerCase()}`, X + 15, yy, 14, s > 1 ? col : s ? COLORS.bright : COLORS.note, { max: w / 2 - 20 }); });
+    Y += 32 + 8 * 23 + 24; rule(x, Y, w, 'RECORD'); const k = Math.max(1, Math.floor((L.b - Y - 22) / 42)); room.log.slice(-k).reverse().forEach((l, i) => { const a = 1 - i / k * .6, yy = Y + 32 + i * 42; txt(c, l.text.slice(0, Math.ceil((Date.now() - l.at) / 22)), x, yy, 17, rgba(COLORS.bright, a), { max: w }); txt(c, `${l.time}  ${l.tag}`, x, yy + 16, 13, l.s > 1 ? COLORS.trip : rgba(COLORS.note, a)); });
+  });
+  fade(4, 0, () => txt(c, 'block = threads     towers = processes, by memory and cpu     vaults = disks     spindle = gpu', L.W / 2, L.b - 4, 16, COLORS.note, { ...serif, a: 'center' }));
+}
+
+/* parts: how many open one after the other. core() draws into its own box, back() the whole screen */
+const ROOMS = {
+  arasaka: { parts: 6, layout: araLayout, core: araCore, back: araBack, logo: s => s.replace(/#FF1F35/g, '#FFFFFF') },
+  militech: { parts: 6, layout: milLayout, core: milCore, back: milBack, show: 12000 },
+  shinra: { parts: 7, layout: roomLayout, core: shinraCore, back: shinraBack },
+  weyland: { parts: 5, layout: weyLayout, core: weyCore, back: weyBack },
+  tessier: { parts: 5, layout: tesLayout, core: tesCore, back: tesBack, show: 9000 },
+};
+
+/* the panels are sealed one after the other, then the room opens behind them */
+async function seizePanels(c, wait) {
+  const seals = [];
+  ev.cleanup.push(() => seals.forEach(s => s.remove()));
+  for (const p of visiblePanels()) {
+    const s = document.createElement('div'); s.className = 'seal'; s.style.setProperty('--sc', c.color);
+    s.innerHTML = `${c.svg}<div><b></b><span></span></div>`;
+    s.querySelector('b').textContent = p.querySelector('.tag').firstChild.textContent.replace(/\W+$/, '').trim() + ' SEIZED'; s.querySelector('span').textContent = '差押 // ' + c.name;
+    p.append(s); seals.push(s); freeze(p);
+    await wait(rnd(380, 620));
+  }
+  await wait(1100);
+}
+
 /* put a corp's colors, logo and slogan on the HUD, or none */
 function applyCorp(name) {
   const root = document.documentElement, c = CORPS[name];
   if (!c) name = null;
   if ((root.dataset.corp || null) === name) return;
   if (name) root.dataset.corp = name; else delete root.dataset.corp;
-  buildDesk(c);
-  setText('f-corp', c ? c.prompt : '');
+  closeRoom();
   cache.delete('date');   // the next tick() shows the corp's time
   loadColors();           // canvases pick the new palette up on their next draw
-}
-
-/* the corp's workstation, shown in place of the monitors */
-const desk = { metric: 0, nextNote: 0, nextMetric: 0 };
-function buildDesk(c) {
-  const box = $('corp-desk');
-  deskCells = [];
-  if (!c) { box.replaceChildren(); return; }
-  const d = c.desk, user = (lastStats && lastStats.user) || 'user';
-  desk.user = user;
-  let h = 7; for (const ch of user + c.name) h = (h * 31 + ch.charCodeAt(0)) % 99991;   // a stable employee number
-  box.innerHTML = `
-    <div class="desk-top"><span class="mtag"></span><span><b>TERMINAL ${(h % 4096).toString(16).toUpperCase().padStart(3, '0')}</b> // SECURE SESSION</span></div>
-    <div class="hazard"></div>
-    <div class="desk-hero">${c.svg}<div class="desk-id"><div class="desk-name${c.name.length > 9 ? ' long' : ''}"></div><div class="desk-sub"></div><div class="desk-clock"></div></div></div>
-    <div class="desk-low">
-      <section class="panel yellow"><div class="tag">EMPLOYEE RECORD</div>
-        <div class="kv"><label>EMPLOYEE</label><span class="d-emp"></span></div>
-        <div class="kv"><label>CLEARANCE</label><span class="d-clr"></span></div>
-        <div class="kv"><label class="d-mlabel"></label><span><div class="bar"><s></s></div></span><em class="d-metric"></em></div>
-        <div class="kv"><label>STATUS</label><span class="d-status"></span></div>
-      </section>
-      <section class="panel cyan"><div class="tag">CORPORATE NOTICES</div><div class="desk-feed"></div></section>
-    </div>
-    <div class="desk-foot"><span class="d-prompt"></span><i class="blink">_</i></div>`;
-  const q = sel => box.querySelector(sel);
-  q('.mtag').textContent = d.os;
-  q('.desk-name').textContent = c.name;
-  q('.desk-sub').textContent = c.sub;
-  q('.d-emp').textContent = `${user} // #${d.id}-${String(h).padStart(5, '0')}`;
-  q('.d-clr').textContent = d.clearance;
-  q('.d-mlabel').textContent = d.metric;
-  q('.d-status').innerHTML = '<span class="blink" style="color:var(--magenta)">●</span> ';
-  q('.d-status').append(d.status);
-  q('.d-prompt').textContent = c.prompt;
-  deskCells = digitCells(q('.desk-clock'));
-  desk.metric = rnd(62, 94); desk.nextMetric = 0;
-  desk.nextNote = 0; desk.notes = [...d.notes].sort(() => Math.random() - .5); desk.ni = 0;
-}
-
-/* keep the workstation alive: the metric drifts, a notice comes in now and then */
-const plainWait = ms => new Promise(r => setTimeout(r, ms));
-function deskTick() {
-  const box = $('corp-desk');
-  if (!deskCells.length || !shouldAnimate() || alertState.on) return;
-  const now = Date.now();
-  if (now >= desk.nextMetric) {
-    desk.nextMetric = now + rnd(2500, 6000);
-    desk.metric = Math.max(41, Math.min(99.4, desk.metric + rnd(-1.6, 1.4)));
-    setBar(box.querySelector('.desk-low .bar'), desk.metric);
-    setText(box.querySelector('.d-metric'), desk.metric.toFixed(1) + '%');
-  }
-  if (now >= desk.nextNote) {
-    const feed = box.querySelector('.desk-feed');
-    // a few are already waiting when the machine comes up, then one at a time
-    for (let n = desk.nextNote ? 1 : 5; n > 0; n--) {
-      typeLine(feed, '> ' + desk.notes[desk.ni++ % desk.notes.length], 'dim', plainWait);
-      while (feed.children.length > 6) feed.firstChild.remove();
-    }
-    desk.nextNote = now + rnd(15000, 35000);
-  }
+  if (c) openRoom(name);
 }
 
 function setTakeover(state) {
@@ -1787,67 +2470,37 @@ function pickCorp() {
   return pool[Math.floor(ev.nextCorp / 1000) % pool.length];
 }
 
-/* flicker the HUD between owners, ending on `end` */
-async function flickerCorp(name, end, steps, wait) {
-  for (const ms of steps) { applyCorp(document.documentElement.dataset.corp ? null : name); await wait(ms); }
-  applyCorp(end);
-}
-
 const TAKEOVER = {
   async takeover(box, wait) {
     const name = pickCorp(), c = CORPS[name], host = hostLabel(lastStats);
     ev.cleanup.push(() => applyCorp(corpNow()));   // cut short mid-flicker: show who really owns it
-    rain.speed = 2.4; rain.tint = c.color;
-    const t = term(box, '⚠ HOSTILE TAKEOVER', c.color, wait);
-    await t.line(`> acquisition bid for ${host} // ${c.sub.split(' // ')[0]}`, 'dim');
-    await wait(1200);
-    await t.line('> owner consent: NOT REQUIRED', 'hot');
-    await wait(1000);
-    const meter = t.meter('ASSETS');
-    for (let v = 0; v < 100; v += rnd(4, 11)) { meter(v); await wait(240); }
-    meter(100);
-    t.title('ACQUISITION COMPLETE', c.color);
-    await wait(1500);
-
-    // the corp's card slams in, the HUD flickers between owners and settles on the new one
-    box.replaceChildren();
-    box.classList.add('dim');
-    const card = document.createElement('div');
-    card.className = 'corp-card';
-    card.style.setProperty('--cc', c.color); card.style.setProperty('--cg', rgba(c.color, .55));
-    card.innerHTML = `${c.svg}<div class="corp-text"><div class="corp-name${c.name.length > 9 ? ' long' : ''}"></div><div class="corp-sub"></div></div>`;
-    card.querySelector('.corp-name').textContent = c.name;
-    card.querySelector('.corp-sub').textContent = c.sub;
-    box.append(card);
+    $('event').className = '';
     ev.override.host = true;
+    rain.speed = 1.8; rain.tint = c.color;
     $('host').classList.add('hacked');
     await scrambleHost(c.name, wait);
-    await flickerCorp(name, name, [90, 140, 70, 220, 110, 320], wait);
+    await seizePanels(c, wait);
     setTakeover({ corp: name, until: Date.now() + CONFIG.corp.minutes * 60000 });
     ev.override.taken = true;
-    rain.tint = null;
-    const text = card.querySelector('.corp-text');
-    for (const [i, line] of c.lines.entries()) {
-      await typeLine(text, line, ['dim', 'hot', 'ok'][i], wait);
-      await wait(900);
-    }
-    await wait(6000);
-    $('host').classList.remove('hacked');
-    await scrambleHost(host, wait);
+    await wait(5000);
   },
 
   /* the hour is up: the corp lets go */
   async reclaim(box, wait) {
     const name = document.documentElement.dataset.corp, c = CORPS[name];
     ev.cleanup.push(() => applyCorp(corpNow()));   // however it ends, the corp is gone
-    const t = toast(`${c.name} // LEASE EXPIRED`, c.color, wait);
-    await t.line('> corporate lease on this node has lapsed', 'dim');
-    await wait(900);
-    await t.line('> purging corporate firmware ...', 'dim');
-    await wait(1200);
-    await flickerCorp(name, null, [120, 80, 200, 90, 260], wait);
-    await t.line('> node reclaimed. welcome back, choom.', 'ok');
-    await wait(4000);
+    // the room shuts down panel by panel, then the HUD comes back the same way
+    $('event').className = '';
+    room.closing = performance.now();
+    await wait(2300);
+    applyCorp(null);
+    const panels = visiblePanels();
+    ev.cleanup.push(() => panels.forEach(p => { p.style.visibility = ''; }));
+    panels.forEach(p => { p.style.visibility = 'hidden'; });
+    for (const p of panels) {
+      for (const v of ['', 'hidden', '']) { p.style.visibility = v; await wait(70); }
+      await wait(170);
+    }
   },
 };
 
@@ -3554,8 +4207,6 @@ function render(d, staggered = false) {
   lastStats = d;
   setMood(d);
   if (!ev.override.host) setHost(hostLabel(d));
-  // a desk built before the first stats arrived (page loaded mid-takeover) has a placeholder name
-  if (CORPS[document.documentElement.dataset.corp] && desk.user !== d.user) buildDesk(CORPS[document.documentElement.dataset.corp]);
   setText('node', `${d.user}@${d.host.toLowerCase()}`);
   setText('f-user', d.user);
   at('media', () => renderMedia(d.media));
