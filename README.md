@@ -2,11 +2,82 @@
 
 A live cyberpunk system-monitor wallpaper for KDE Plasma 5 (built and tested on X11).
 
+![The dashboard](docs/images/dashboard.jpg)
+
+Every number and trace is live: CPU threads, GPU, memory, disks, network, weather, tech news and
+what's playing. The rain falls harder as the machine works. And now and then, something gets in.
+
+## Gallery
+
+All pictures use the page's built-in demo data.
+
+### Corporate takeovers
+
+Once a day a corp seizes the HUD panel by panel and runs the machine from its own control room for
+25 minutes. The set pieces are for show; the readings are real.
+
+![A takeover, from the first seized panel to the control room](docs/images/takeover.gif)
+
+#### Arasaka
+
+*Counterintelligence.* Every CPU thread is a channel under watch, and the busiest processes have files.
+
+| ![Arasaka control room](docs/images/arasaka.jpg) | ![Arasaka: a full sweep](docs/images/set-arasaka.jpg) |
+|---|---|
+| The control room | Set piece: a full sweep |
+
+#### Militech
+
+*Fire control.* The threads are terrain in contour lines, with processes as tracks flying over it.
+
+| ![Militech control room](docs/images/militech.jpg) | ![Militech: a fire mission](docs/images/set-militech.jpg) |
+|---|---|
+| The control room | Set piece: a fire mission |
+
+#### Shinra
+
+*Mako Reactor No. 1.* Thread activity wells up in the core, the GPU drives the beam, and the lamps light when something is really high.
+
+| ![Shinra control room](docs/images/shinra.jpg) | ![Shinra: a mako surge](docs/images/set-shinra.jpg) |
+|---|---|
+| The control room | Set piece: a mako surge |
+
+#### Weyland-Yutani
+
+*The ship's bridge.* CPU and GPU load steer the descent, while MU-TH-UR asks its own questions and answers with real readings.
+
+| ![Weyland-Yutani control room](docs/images/weyland.jpg) | ![Weyland-Yutani: turbulence](docs/images/set-weyland.jpg) |
+|---|---|
+| The control room | Set piece: turbulence |
+
+#### Tessier-Ashpool
+
+*The matrix.* Threads, processes and disks stand as a city of light, with the GPU as the spindle overhead.
+
+| ![Tessier-Ashpool control room](docs/images/tessier.jpg) | ![Tessier-Ashpool: a wall of ICE](docs/images/set-tessier.jpg) |
+|---|---|
+| The control room | Set piece: a wall of ICE |
+
+### Getaway
+
+Every few days: a 30-minute car chase through the city, with the NCPD behind you.
+
+![The getaway chase, from the driver's seat](docs/images/getaway.jpg)
+
+### Red alert
+
+When something is really wrong (heat, a full disk, a lost network share), the whole HUD turns red.
+
+![The HUD in red alert](docs/images/red-alert.jpg)
+
+## How it's built
+
 ```
 backend/cyberhud_server.py   stats collector + HTTP server on 127.0.0.1:47800
 web/index.html               the dashboard (HTML/CSS/JS in one file)
 web/fonts/                   Orbitron + VT323, bundled (SIL OFL)
 plasma/com.rxdread.cyberhud  Plasma wallpaper plugin (WebEngineView -> the dashboard)
+docs/images/                 the pictures above
 tests/                       unit tests (they never touch the real KDE session)
 install.sh / uninstall.sh
 ```
